@@ -97,6 +97,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | CODEF | `FakeCodefApiClient`가 고정 응답을 준다. 연동은 항상 성공한다(새로 연동한 계좌는 예수금 100만 원 + 005930 10주 + 069500 5주). demo1 · demo3 수동 새로고침은 마지막 기록과 같은 구성을 받는다 |
 | 메일 | 보내지 않고 인증코드를 로그에 출력한다(`[LocalMail]`). 화면에서 가입 · 비밀번호 재설정을 시험할 때 로그에서 코드를 본다 |
 | 일일 배치(16:00) | 꺼져 있다. 기록은 시드가 넣는다 |
+| 근거 재수집(30분) | 꺼져 있다(`assetory.analysis.retry.enabled: false`). 데모 근거는 시드가 실제 수집 서비스로 넣는다 |
 | 뉴스 보관 기한 삭제(03:30) | 꺼져 있다(매번 새 DB) |
 
 - 가짜 DART · 네이버 · ECOS 서버는 공식 문서 기준 형식이다(실응답 미대조). **B0 실호출 결과가 문서와 다르면 함께 고칠 파일**:
@@ -121,7 +122,7 @@ fake 코드와 설정은 **테스트 소스에만** 있다. `./gradlew bootJar` 
 | `FakeSeedConfig` · `DemoDataSeeder` | 기동 직후 데모 데이터 시드. 기록은 실제 `SnapshotSaveService`로 날짜 오름차순 저장. 순서 = 시세 → 지수 · 지표 → 기록 → 급등락 감지 → 근거 |
 | `DemoEvidenceSeeder` | 지수 · 지표 · 근거 데모 — 가짜 서버 등록 후 실제 `MacroIndicatorCollectService` · `EvidenceCollectService` 실행 (B5, 빈 아님) |
 | `DemoScenario` | 날짜 · 시세 · 수량 · 수집 결과 · 지수 · 지표 · 공시 · 기사를 만드는 순수 계산(`DemoScenarioTest`로 고정) |
-| `backend/src/test/resources/application-fake.yml` | 더미 키(한투 · CODEF · DART · 네이버 · ECOS), 쿠키 Secure false, Swagger 켬, 일일 배치 · 뉴스 삭제 끔 |
+| `backend/src/test/resources/application-fake.yml` | 더미 키(한투 · CODEF · DART · 네이버 · ECOS), 쿠키 Secure false, Swagger 켬, 일일 배치 · 뉴스 삭제 · 근거 재수집 끔 |
 
 - fake 설정은 모두 `@TestConfiguration`이라 기존 `@SpringBootTest`의 컴포넌트 스캔에 잡히지 않는다(`FakeProfileIsolationTest`).
 - 주의: 테스트 소스에 `@Component` · `@Configuration` 클래스를 새로 만들면 `bootTestRun` 실행 때 스캔에 잡힌다. 테스트 전용 설정은 `@TestConfiguration`으로 만든다.

@@ -14,7 +14,7 @@
 ## 3. 프로젝트 구조
 - `backend/` Spring Boot · `frontend/` React(Vite) · `docs/` 설계 문서 · `docker-compose.yml` 로컬 MySQL · Redis
 - 백엔드: `com.project.assetory.<도메인>/{controller,service,repository,domain,dto,exception}` 도메인 우선 분리. 공통은 `global/`.
-  - 현재 도메인: `auth` · `user`(회원 · 인증), `connect`(기관 연동 · CODEF), `asset`(자산 · 보유 종목), `market`(시장 데이터 — 한투 `kis` 클라이언트 · `stock_prices` · 거래일 판정), `snapshot`(일별 자산 기록 · 일일 배치), `detection`(급등락 감지 · 소급 이벤트 · 감지 설정), `analysis`(원인 분석 — DART · 네이버 클라이언트 · 근거 수집 · 재시도 · 상세 조회), `ai`(LLM 공통 — OpenAI 클라이언트 · 출력 검사 · 한도. 다른 도메인을 import하지 않는다 — 기능 → `ai` 방향만, `AiPackageDependencyTest`)
+  - 현재 도메인: `auth` · `user`(회원 · 인증), `connect`(기관 연동 · CODEF), `asset`(자산 · 보유 종목), `market`(시장 데이터 — 한투 `kis` · ECOS 클라이언트 · `stock_prices` · `macro_indicators` · 거래일 판정), `snapshot`(일별 자산 기록 · 일일 배치), `detection`(급등락 감지 · 소급 이벤트 · 감지 설정), `analysis`(원인 분석 — DART · 네이버 클라이언트 · 근거 수집 · 재시도 · 상세 조회), `ai`(LLM 공통 — OpenAI 클라이언트 · 출력 검사 · 한도. 다른 도메인을 import하지 않는다 — 기능 → `ai` 방향만, `AiPackageDependencyTest`)
 - 프론트: `src/app`(라우터 · 프로바이더), `src/features/<도메인>`, `src/pages/<화면>`, `src/shared`.
 
 | 찾는 것 | 문서 |
@@ -66,7 +66,7 @@
 - 금액을 제시하면 가정과 계산 기준을 같이 보여준다. 근거가 없으면 금액을 만들지 않는다.
 - AI 사용량 · 비용은 사용자 화면 · API 응답에 노출하지 않는다.
 - LLM은 원인 요약 · 목표 코멘트 · 월간 총평에만 쓴다. 숫자는 코드가 계산해 넣는다(LLM에게 계산시키지 않는다).
-- 한도(01 §7.1: 분석당 1회, 사용자당 신규 분석 일 10건, 목표 코멘트 이벤트 기반, 총평 월 1회, 전역 예산)는 설정값으로 둔다.
+- 한도(01 §7.1: 분석당 1회, 사용자당 신규 요약(LLM 호출) 일 10건, 목표 코멘트 이벤트 기반, 총평 월 1회, 전역 예산)는 설정값으로 둔다.
 - LLM 실패 · 한도 초과여도 근거 · 계산 결과는 항상 응답한다(NO_EVIDENCE · SUMMARY_SKIPPED는 오류가 아닌 정상 상태).
 
 ## 6. 코딩 컨벤션 (이 프로젝트에서 정한 것만)
@@ -115,7 +115,7 @@
 3. 구현: 테스트 먼저(10장) → 구현. 요청 범위 밖 리팩터링은 하지 않고 보고에 적는다.
 4. 검증: 13장 명령어로 테스트 · 빌드를 돌린다.
 5. 보고: 변경 요약(파일 · 관련 FR) / 테스트 결과(못 돌렸으면 이유) / 문서 반영 필요 / 확인 필요 / 커밋 제안.
-- 에이전트는 **커밋 · push를 하지 않는다**. 커밋 단위와 메시지만 제안한다.
+- 에이전트는 커밋 단위와 메시지를 먼저 제안하고, **사용자가 승인한 뒤에만 커밋**한다. **push는 하지 않는다**.
 - 이식 코드(port)와 수정 코드(refactor · fix)는 커밋을 나눠 제안한다(발표에서 구분해 보여주기 위해).
 - 커밋 제안 전 `git status`에 `.env` · `application-local.yml` · 키 파일이 없는지 확인한다.
 
