@@ -16,6 +16,7 @@
 |---|---|---|
 | 규칙 | stock_event_analyses | `market_index_code` = 근거 수집 때 한투 종목정보 시장 구분(STK→KOSPI · KSQ→KOSDAQ), 조회 실패 · 그 밖의 시장은 NULL (§5.1) |
 | 규칙 | stock_event_analyses | `analysis_status` 의미 정리 — COLLECTING = 수집 완료 · 요약 대기, SUMMARY_SKIPPED 사유 확장(공시 없음 · 소급 전용), FAILED = 요약 실패 · 수집 만료, 시장 동반 기준 2.0%p (§5.1) |
+| 규칙 | stock_event_analyses | SUMMARY_SKIPPED 사유에 "공시가 모두 장 마감 후 공개" 추가 — 요약 직전 조립 단계 판정 (2026-11-29 보완) |
 | 추가 | stock_event_analyses | `summary_attempts` INT D:0 — 요약 시도 횟수, 최대 3회(설정값) 후 FAILED 종결. 0 = 수집에서 멈춤, 상한 = 요약 포기. prod는 첫 배포 전이라 ALTER 불필요 (§5.1, `docs/ops/schema-changes.md`) |
 | 규칙 | event_sources | `published_at` — DART는 NULL(날짜는 접수번호 앞 8자리), 뉴스 `source_name` = 원문 host, `created_at` = 보관 기준(20일), MACRO 유형은 현재 미사용 (§5.2) |
 | 규칙 | user_market_events | `summary_provided` — 요약 생성 시 연결 이벤트 일괄 true, 이후 생성 이벤트는 생성 시 반영, 생성 시 분석을 공유 락으로 읽음 (§5.3) |
@@ -775,7 +776,7 @@ other_change_amount  = day_change_amount − market_change_amount
 | COLLECTING | 근거 수집 완료 · **공시가 있어 요약 대기** |
 | ANALYZED | 요약 완료 — 출력 검사 통과 |
 | NO_EVIDENCE | 근거 0건 — **정상 결과**, LLM 미호출 |
-| SUMMARY_SKIPPED | 근거는 있지만 요약하지 않음 — 한도 · 예산 초과, **공시 없음(뉴스만 — 뉴스는 LLM 입력 제외)**, **연동 직후 소급 전용 분석** |
+| SUMMARY_SKIPPED | 근거는 있지만 요약하지 않음 — 한도 · 예산 초과, **공시 없음(뉴스만 — 뉴스는 LLM 입력 제외)**, **공시가 모두 장 마감 후 공개**(요약 직전 프롬프트 조립에서 판정), **연동 직후 소급 전용 분석** |
 | FAILED | 요약 실패(LLM 호출 실패 · 출력 검사 탈락) 또는 **수집 만료** — 요약 실패는 `summary_attempts`가 1 이상 상한 미만이면 재시도, 상한이면 종결. 수집이 생성 후 24시간 안에 끝나지 않은 분석은 근거 재수집 배치 첫 단계에서 FAILED로 종결(시도 횟수 0 — 재시도 안 함) |
 
 > 전이: PENDING → COLLECTING / NO_EVIDENCE / SUMMARY_SKIPPED / FAILED(수집 만료), COLLECTING → ANALYZED / SUMMARY_SKIPPED / FAILED, FAILED → ANALYZED / FAILED(재시도). 구현 현황: 수집 · 판정 · 요약 생략 · 요약 완료(ANALYZED) · 요약 실패(재시도 포함) 전이와 수집 만료는 완료. 실제 요약 호출 · FAILED 재요약 대상 조회는 요약 서비스(AI-5)에서 구현
@@ -1146,7 +1147,9 @@ CODEF 증권 수집(ACTIVE 연동만, AUTH_FAILED · EXPIRED는 호출 없이 �
       ├ 공시 없음(뉴스만) · 소급 전용 → SUMMARY_SKIPPED
       ├ 공시 일시 오류 → PENDING 유지(24시간 안 재수집, 지나면 FAILED 종결)
       └ 공시 있음 → COLLECTING
-  ↓ 요약 (요약 서비스 AI-5 — 구현 예정)
+  ↓ 요약 (프롬프트 조립 AI-2는 구현됨, 요약 서비스 AI-5 — 구현 예정)
+  → 공시 → 프롬프트 조립(장 마감 후 공시 제외 · 상한 10건)
+      ├ 넣을 공시 없음(공시가 모두 장 마감 후 공개) → SUMMARY_SKIPPED
   → 차감 후보 중 한도 남은 첫 1명 · 전역 예산 확인 → LLM → 출력 검사
       ├ 통과 → ANALYZED → 연결 이벤트 summary_provided 일괄 true
       ├ 한도 · 예산 초과 → SUMMARY_SKIPPED (근거는 제공)
