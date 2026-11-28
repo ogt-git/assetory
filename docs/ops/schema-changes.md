@@ -28,6 +28,7 @@
 | 2026-11-05 | detection_events | 신규 테이블 — 감지 기록. UNIQUE `uk_detection_events_user_key (user_id, event_key)`, `payload` JSON NOT NULL, `user_market_event_id` NULL 허용 | 05 §8.3 · §10, FR-DT-06 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
 | 2026-11-09 | event_sources | 신규 테이블 — 공유 분석의 근거. UNIQUE `uk_event_sources_analysis_external (analysis_id, external_id)`, 인덱스 `idx_event_sources_analysis_published (analysis_id, published_at)`. `published_at` NULL 허용(시각 미제공 공시). `created_at` · `updated_at`은 05 §5.2에 없는 감사 컬럼 | 05 §5.2 · §10, FR-CA-01 · 02 · 04 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
 | 2026-11-10 | macro_indicators | 신규 테이블 — 지수 · 거시지표 일별 값. UNIQUE `uk_macro_indicators_code_date (indicator_code, base_date)`. `indicator_code`는 VARCHAR(30), `source`는 ENUM, `change_rate` NULL 허용(BASE_RATE). `created_at` · `updated_at`은 05 §4.10에 없는 감사 컬럼 | 05 §4.10 · §10, FR-MK-02 · 03 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
+| 2026-11-29 | stock_event_analyses | `summary_attempts INT NOT NULL DEFAULT 0` 추가 — 요약 시도 횟수(LLM 응답마다 +1). 0 = 요약을 시도하지 않음(수집 만료 포함), 상한(`assetory.analysis.summary.max-attempts`, 기본 3) = 요약 포기. 테스트 DDL엔 기본값이 없어 native 업서트가 0을 직접 넣는다 | 05 §5.1, 04 FR-CA-14 | 불필요(첫 배포 전) |
 
 ### 2026-11-10 — macro_indicators (신규)
 
