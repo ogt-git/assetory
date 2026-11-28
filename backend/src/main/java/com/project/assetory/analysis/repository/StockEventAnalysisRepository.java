@@ -48,6 +48,18 @@ public interface StockEventAnalysisRepository extends JpaRepository<StockEventAn
     List<StockEventAnalysis> findRetryTargets(@Param("status") AnalysisStatus status, @Param("since") LocalDateTime since, Limit limit);
 
     /**
+     * 수집 만료 (작업 2, FR-CA-14) — 재시도 창(created_at ≥ since) 밖의 PENDING을 한 번에 FAILED로 종결한다. findRetryTargets와 같은 since를
+     * 쓰면 두 조건이 정확히 나뉜다(창 안 = 재시도, 창 밖 = 만료). 요약을 시도하지 않았으므로 summary_attempts는 그대로(0) — 엔티티
+     * expireCollection()과 같은 규칙. 벌크 UPDATE라 @LastModifiedDate를 거치지 않아 updated_at을 직접 넣는다. 반환 = 만료한 행 수.
+     * 호출자 트랜잭션 안에서 부른다
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update StockEventAnalysis a set a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.FAILED, a.updatedAt = :now
+            where a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.PENDING and a.createdAt < :since""")
+    int expirePendingCreatedBefore(@Param("since") LocalDateTime since, @Param("now") LocalDateTime now);
+
+    /**
      * 공유 락 읽기 (Q-8 d) — MySQL FOR SHARE. REPEATABLE READ의 스냅샷이 아니라 최신 커밋 상태를 읽고, 호출자 트랜잭션이 끝날 때까지
      * 행에 공유 락을 잡는다. 그동안 다른 트랜잭션의 상태 UPDATE(예: 요약 완료 ANALYZED)는 이 트랜잭션이 커밋할 때까지 기다린다
      */

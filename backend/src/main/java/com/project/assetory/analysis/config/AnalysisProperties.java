@@ -33,7 +33,7 @@ public record AnalysisProperties(@NotNull @Valid MarketMove marketMove, @Positiv
     }
 
     /**
-     * 재시도 횟수 컬럼이 없어 시간 창으로 상한을 둔다 — 분석 1건당 최대 window ÷ 주기(기본 48회). 창이 지난 PENDING은 그대로 둔다
+     * 수집 재시도의 상한은 시간 창이다 — 분석 1건당 최대 window ÷ 주기(기본 48회). 창이 지난 PENDING은 FAILED로 종결한다(작업 2)
      *
      * @param enabled   스케줄러 등록 여부 — 기본값은 일일 배치 설정(assetory.sync.batch.enabled)을 따른다
      * @param cron      실행 주기 (Asia/Seoul)

@@ -190,15 +190,74 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("6. 창(24시간)이 지난 PENDING은 대상이 아니다 — 외부 호출 0회, 그대로 PENDING")
-    void outsideWindow_notTargeted() {
+    @DisplayName("6. 창(24시간)이 지난 PENDING은 다시 수집하지 않고 FAILED로 종결한다 — 외부 호출 0회, 시도 횟수 0 (작업 2)")
+    void outsideWindow_expired() {
         StockEventAnalysis old = pending("9.0", NOW.minusHours(24).minusSeconds(1));
 
         EvidenceRetryService.Result result = retryService.run();
 
         assertThat(result.targets()).isZero();
         assertThat(disclosure.calls.get() + news.calls.get() + macro.calls.get()).isZero();
-        assertThat(reload(old).getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+        StockEventAnalysis reloaded = reload(old);
+        assertThat(reloaded.getAnalysisStatus()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(reloaded.getSummaryAttempts()).isZero();
+    }
+
+    @Test
+    @DisplayName("6-b. 경계 — 정확히 24시간 전 PENDING은 재시도 대상(>=), 1초 더 지난 PENDING만 만료(<). 만료 행의 updated_at은 지금 시각")
+    void expiryBoundary() {
+        StockEventAnalysis atBoundary = pending("7.0", NOW.minusHours(24));
+        StockEventAnalysis justOutside = pending("8.0", NOW.minusHours(24).minusSeconds(1));
+        news.behavior = t -> List.of(evidence(SourceType.NEWS, "n-" + t.ticker()));
+
+        EvidenceRetryService.Result result = retryService.run();
+
+        assertThat(result.targets()).isEqualTo(1);
+        assertThat(reload(atBoundary).getAnalysisStatus()).isEqualTo(AnalysisStatus.SUMMARY_SKIPPED);
+        assertThat(reload(justOutside).getAnalysisStatus()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(jdbc.queryForObject("SELECT updated_at FROM stock_event_analyses WHERE id = ?", java.sql.Timestamp.class,
+                justOutside.getId()).toLocalDateTime()).isEqualTo(NOW);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "[{index}] {0}")
+    @org.junit.jupiter.params.provider.EnumSource(value = AnalysisStatus.class, names = "PENDING",
+            mode = org.junit.jupiter.params.provider.EnumSource.Mode.EXCLUDE)
+    @DisplayName("6-c. PENDING이 아닌 상태는 창이 지나도 만료 UPDATE에 걸리지 않는다")
+    void expiryOnlyPending(AnalysisStatus status) {
+        StockEventAnalysis old = pending("9.5", NOW.minusDays(3));
+        jdbc.update("UPDATE stock_event_analyses SET analysis_status = ? WHERE id = ?", status.name(), old.getId());
+
+        retryService.run();
+
+        assertThat(reload(old).getAnalysisStatus()).isEqualTo(status);
+    }
+
+    @Test
+    @DisplayName("6-d. 결과 · 로그에 만료 건수 — 실행 전 창 밖 PENDING 수와 같다(다른 테스트가 남긴 행 포함)")
+    void expiredCount() {
+        pending("6.1", NOW.minusDays(2));
+        pending("6.2", NOW.minusDays(5));
+        Integer before = jdbc.queryForObject("SELECT COUNT(*) FROM stock_event_analyses WHERE analysis_status = 'PENDING' AND created_at < ?",
+                Integer.class, NOW.minusHours(24));
+
+        EvidenceRetryService.Result result = retryService.run();
+
+        assertThat(before).isGreaterThanOrEqualTo(2);
+        assertThat(result.expired()).isEqualTo(before);
+        assertThat(retryService.run().expired()).isZero();
+    }
+
+    @Test
+    @DisplayName("6-e. 소급 이벤트만 붙은 PENDING도 같은 규칙으로 만료된다 (결정 6)")
+    void backfillOnly_expired() {
+        StockEventAnalysis analysis = pending("6.5", NOW.minusHours(30));
+        userMarketEventRepository.saveAndFlush(UserMarketEvent.create(newUser(), analysis, Direction.UP, new BigDecimal("5"),
+                null, null, null, true));
+
+        retryService.run();
+
+        assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(disclosure.calls.get() + news.calls.get() + macro.calls.get()).isZero();
     }
 
     @Test
