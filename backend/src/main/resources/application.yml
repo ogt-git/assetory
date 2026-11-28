@@ -104,7 +104,6 @@ assetory:
     # 시세 호출 실패가 연속 이 횟수면 남은 종목 호출을 멈춘다 (서킷 브레이커 대신)
     max-consecutive-failures: ${ASSETORY_MARKET_MAX_CONSECUTIVE_FAILURES:5}
     # 장 마감 지연일(수능일 — 정규장 1시간 순연, 16:30 마감). 콤마 구분. 이 날은 아래 지연 가드를 쓰고 16:00 배치는 건너뛴다
-    # TODO(01-§14 신규 제안): 2027학년도 수능 2026-11-19 확정, 그날 증시 매매시간은 KRX 공지로 확인 필요
     late-close-dates: ${ASSETORY_MARKET_LATE_CLOSE_DATES:2026-11-19}
     # 장 마감 지연일의 가드 — 16:30 마감 + 여유 10분
     late-close-guard-time: ${ASSETORY_MARKET_LATE_CLOSE_GUARD_TIME:16:40}
