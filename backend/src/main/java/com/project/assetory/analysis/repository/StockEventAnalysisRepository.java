@@ -24,14 +24,14 @@ public interface StockEventAnalysisRepository extends JpaRepository<StockEventAn
     /**
      * PENDING 분석 행을 넣고, 같은 (ticker, event_date)가 이미 있으면 아무것도 바꾸지 않는다(MySQL 업서트, A4 결정 E-5).
      * 동시 생성(일일 배치 · 연동 직후 소급)이 겹쳐도 1행만 생기고 예외가 나지 않아 호출자 트랜잭션이 rollback-only가 되지 않는다.
-     * native라 BaseTimeEntity 감사 필드 · PENDING · 근거 0건을 직접 넣는다(Hibernate DDL에는 DB 기본값이 없음).
+     * native라 BaseTimeEntity 감사 필드 · PENDING · 근거 0건 · 요약 시도 0회를 직접 넣는다(Hibernate DDL에는 DB 기본값이 없음).
      * 시각은 JVM(Asia/Seoul) 값을 넘긴다 — DB NOW()는 서버 시간대를 따른다. 넣은 뒤 findByTickerAndEventDate로 다시 읽는다
      */
     @Modifying
     @Query(value = """
-            INSERT INTO stock_event_analyses (ticker, stock_name, event_date, change_rate, evidence_count, analysis_status,
-                                              created_at, updated_at)
-            VALUES (:ticker, :stockName, :eventDate, :changeRate, 0, 'PENDING', :now, :now)
+            INSERT INTO stock_event_analyses (ticker, stock_name, event_date, change_rate, evidence_count, summary_attempts,
+                                              analysis_status, created_at, updated_at)
+            VALUES (:ticker, :stockName, :eventDate, :changeRate, 0, 0, 'PENDING', :now, :now)
             ON DUPLICATE KEY UPDATE id = id""", nativeQuery = true)
     int insertPendingIfAbsent(@Param("ticker") String ticker, @Param("stockName") String stockName,
                               @Param("eventDate") LocalDate eventDate, @Param("changeRate") BigDecimal changeRate,

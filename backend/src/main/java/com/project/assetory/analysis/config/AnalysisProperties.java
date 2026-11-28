@@ -18,11 +18,12 @@ import java.time.Duration;
  * @param backfillCollectMax 연동 직후 소급 분석 중 한 번에 근거를 수집할 최대 건수 (Q-4). 넘는 분석은 PENDING으로 남는다
  * @param retry              PENDING 분석 재시도 (Q-6, ANL-7)
  * @param pastEventsMax      원인 분석 상세의 지난 이벤트 최대 건수 (Q-9, ANL-10, FR-CA-13)
+ * @param summary            원인 요약 설정 (작업 2 — 시도 상한. AI-5에서 요약 관련 설정이 이 아래로 모인다)
  */
 @Validated
 @ConfigurationProperties("assetory.analysis")
 public record AnalysisProperties(@NotNull @Valid MarketMove marketMove, @Positive int backfillCollectMax,
-                                 @NotNull @Valid Retry retry, @Positive int pastEventsMax) {
+                                 @NotNull @Valid Retry retry, @Positive int pastEventsMax, @NotNull @Valid Summary summary) {
 
     /**
      * @param maxExcessRate 근거 0건일 때 시장 동반(MARKET_MOVE)으로 볼 초과 변동 절댓값 상한 (%p, 경계 포함).
@@ -40,5 +41,11 @@ public record AnalysisProperties(@NotNull @Valid MarketMove marketMove, @Positiv
      * @param maxPerRun 1회 실행에서 다시 수집할 최대 건수 — |변동률| 큰 순
      */
     public record Retry(boolean enabled, @NotBlank String cron, @NotNull Duration window, @Positive int maxPerRun) {
+    }
+
+    /**
+     * @param maxAttempts 분석 1건의 요약 시도 상한(LLM 응답 기준) — 이 횟수에 닿은 FAILED는 다시 요약하지 않는다(StockEventAnalysis.isSummaryRetryable)
+     */
+    public record Summary(@Positive int maxAttempts) {
     }
 }

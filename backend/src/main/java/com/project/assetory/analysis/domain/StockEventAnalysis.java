@@ -92,6 +92,11 @@ public class StockEventAnalysis extends BaseTimeEntity {
     @Column(name = "analyzed_at")
     private LocalDateTime analyzedAt;
 
+    // 요약 시도 횟수 (작업 2, 05 §5.1) — LLM 응답을 받을 때마다 +1(성공 · 실패 모두). 0 = 요약을 시도한 적 없음(수집 만료 포함),
+    // 상한(assetory.analysis.summary.max-attempts) 도달 = 요약 포기. 상한 비교는 호출하는 쪽이 한다(엔티티는 설정을 모름)
+    @Column(name = "summary_attempts", nullable = false)
+    private int summaryAttempts;
+
     public static StockEventAnalysis create(String ticker, String stockName, LocalDate eventDate, BigDecimal changeRate) {
         StockEventAnalysis analysis = new StockEventAnalysis();
         analysis.ticker = ticker;
@@ -99,6 +104,7 @@ public class StockEventAnalysis extends BaseTimeEntity {
         analysis.eventDate = eventDate;
         analysis.changeRate = changeRate;
         analysis.evidenceCount = 0;
+        analysis.summaryAttempts = 0;
         analysis.analysisStatus = AnalysisStatus.PENDING;
         return analysis;
     }
@@ -132,20 +138,70 @@ public class StockEventAnalysis extends BaseTimeEntity {
     }
 
     /**
-     * 요약 실패 (Q-7) — LLM 호출 실패 · 출력 검사 탈락(AI-3)을 COLLECTING에서 FAILED로 둔다(05 §5.1 재시도 대상, 재시도 연결은 AI-5).
+     * 요약 실패 (Q-7, 작업 2) — LLM 호출 실패 · 출력 검사 탈락(AI-3)을 COLLECTING(첫 시도) · FAILED(재시도)에서 FAILED로 둔다. 시도 횟수 +1
+     * (05 §5.1 — 상한 미만이면 재시도 대상, 재시도 연결은 AI-5).
      * 요약은 저장하지 않는다(ai_summary NULL). 검사 탈락이어도 응답을 받았으면 비용이 발생했으므로 토큰은 기록한다(없으면 NULL).
      * analyzed_at은 요약 완료(ANALYZED) 때만 채운다
      */
     public void fail(Integer promptTokens, Integer completionTokens) {
-        if (analysisStatus != AnalysisStatus.COLLECTING) {
-            throw new IllegalStateException("COLLECTING이 아닌 분석은 요약 실패로 바꾸지 않는다: " + analysisStatus);
-        }
-        if ((promptTokens != null && promptTokens < 0) || (completionTokens != null && completionTokens < 0)) {
-            throw new IllegalArgumentException("토큰 수는 0 이상이어야 한다");
-        }
+        requireSummaryTarget("요약 실패");
+        requireNonNegativeTokens(promptTokens, completionTokens);
         this.analysisStatus = AnalysisStatus.FAILED;
         this.llmPromptTokens = promptTokens;
         this.llmCompletionTokens = completionTokens;
+        this.summaryAttempts++;
+    }
+
+    /**
+     * 요약 완료 (작업 2) — COLLECTING(첫 시도) · FAILED(재시도)에서 ANALYZED로. 요약이 비어 있으면 거부한다(빈 ANALYZED를 만들지 않음).
+     * 토큰은 운영 지표용(없으면 NULL), 분석 시각은 호출하는 쪽의 Clock 시각. 시도 횟수 +1
+     */
+    public void completeSummary(String summary, Integer promptTokens, Integer completionTokens, LocalDateTime analyzedAt) {
+        requireSummaryTarget("요약 완료");
+        if (summary == null || summary.isBlank()) {
+            throw new IllegalArgumentException("요약이 비어 있다");
+        }
+        if (analyzedAt == null) {
+            throw new IllegalArgumentException("분석 시각이 없다");
+        }
+        requireNonNegativeTokens(promptTokens, completionTokens);
+        this.analysisStatus = AnalysisStatus.ANALYZED;
+        this.aiSummary = summary;
+        this.llmPromptTokens = promptTokens;
+        this.llmCompletionTokens = completionTokens;
+        this.analyzedAt = analyzedAt;
+        this.summaryAttempts++;
+    }
+
+    /**
+     * 수집 만료 (작업 2, FR-CA-14) — 생성 후 재시도 창(기본 24시간) 안에 수집이 끝나지 않은 PENDING을 FAILED로 종결한다.
+     * 요약을 시도하지 않았으므로 시도 횟수는 0 그대로 → 요약 재시도 대상이 아니다. 운영에서는 재시도 서비스의 벌크 UPDATE가 같은 규칙을 적용한다
+     */
+    public void expireCollection() {
+        if (analysisStatus != AnalysisStatus.PENDING) {
+            throw new IllegalStateException("PENDING이 아닌 분석은 수집 만료로 바꾸지 않는다: " + analysisStatus);
+        }
+        this.analysisStatus = AnalysisStatus.FAILED;
+    }
+
+    /**
+     * 요약 재시도 대상인지 (작업 2 결정 1) — FAILED이면서 1 ≤ 시도 횟수 < 상한. 0회(수집에서 멈춤)와 상한(요약 포기)은 제외.
+     * 실제 대상 조회 쿼리(AI-5)도 같은 조건을 쓴다
+     */
+    public boolean isSummaryRetryable(int maxAttempts) {
+        return analysisStatus == AnalysisStatus.FAILED && summaryAttempts >= 1 && summaryAttempts < maxAttempts;
+    }
+
+    private void requireSummaryTarget(String action) {
+        if (analysisStatus != AnalysisStatus.COLLECTING && analysisStatus != AnalysisStatus.FAILED) {
+            throw new IllegalStateException("COLLECTING · FAILED가 아닌 분석은 " + action + "로 바꾸지 않는다: " + analysisStatus);
+        }
+    }
+
+    private static void requireNonNegativeTokens(Integer promptTokens, Integer completionTokens) {
+        if ((promptTokens != null && promptTokens < 0) || (completionTokens != null && completionTokens < 0)) {
+            throw new IllegalArgumentException("토큰 수는 0 이상이어야 한다");
+        }
     }
 
     /**

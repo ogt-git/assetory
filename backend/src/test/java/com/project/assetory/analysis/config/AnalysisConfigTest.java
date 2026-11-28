@@ -52,6 +52,15 @@ class AnalysisConfigTest {
     }
 
     @Test
+    @DisplayName("요약 시도 상한(작업 2) 기본 3, 환경변수로 바꿀 수 있고 0 이하는 기동 실패")
+    void summaryMaxAttempts() {
+        runner.run(context -> assertThat(context.getBean(AnalysisProperties.class).summary().maxAttempts()).isEqualTo(3));
+        runner.withPropertyValues("ASSETORY_ANALYSIS_SUMMARY_MAX_ATTEMPTS=5")
+                .run(context -> assertThat(context.getBean(AnalysisProperties.class).summary().maxAttempts()).isEqualTo(5));
+        runner.withPropertyValues("ASSETORY_ANALYSIS_SUMMARY_MAX_ATTEMPTS=0").run(context -> assertThat(context).hasFailed());
+    }
+
+    @Test
     @DisplayName("소급 수집 상한 0 이하는 기동 실패")
     void backfillCollectMax_rejectsZero() {
         runner.withPropertyValues("ASSETORY_ANALYSIS_BACKFILL_COLLECT_MAX=0")

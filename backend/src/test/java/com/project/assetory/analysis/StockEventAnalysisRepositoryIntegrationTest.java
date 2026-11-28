@@ -9,9 +9,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,6 +28,7 @@ class StockEventAnalysisRepositoryIntegrationTest extends IntegrationTestSupport
 
     @Autowired StockEventAnalysisRepository repository;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TransactionTemplate tx;
 
     @Test
     @DisplayName("같은 (종목, 날짜) 분석을 두 번 저장하면 UNIQUE 위반 — 공유 분석 멱등성")
@@ -92,6 +95,25 @@ class StockEventAnalysisRepositoryIntegrationTest extends IntegrationTestSupport
                 .containsEntry("llm_prompt_tokens", null).containsEntry("llm_completion_tokens", null)
                 .containsEntry("analysis_status", "PENDING");
         assertThat(((Number) row.get("evidence_count")).intValue()).isZero();
+    }
+
+    @Test
+    @DisplayName("업서트(감지 · 소급의 생성 경로)로 만든 행의 요약 시도 횟수는 0, 이미 있는 행에 다시 업서트해도 횟수를 덮어쓰지 않는다")
+    void upsert_summaryAttempts() {
+        String ticker = uniqueTicker();
+        StockEventAnalysis created = tx.execute(s -> repository.findOrCreatePending(ticker, "테스트 종목", DATE, new BigDecimal("-6.5")));
+        assertThat(attempts(created.getId())).isZero();
+
+        jdbc.update("update stock_event_analyses set summary_attempts = 2 where id = ?", created.getId());
+        int affected = tx.execute(s -> repository.insertPendingIfAbsent(ticker, "테스트 종목", DATE, new BigDecimal("-6.5"), LocalDateTime.now()));
+
+        assertThat(affected).isLessThanOrEqualTo(1);
+        assertThat(attempts(created.getId())).isEqualTo(2);
+        assertThat(repository.findByTickerAndEventDate(ticker, DATE).orElseThrow().getSummaryAttempts()).isEqualTo(2);
+    }
+
+    private Integer attempts(Long id) {
+        return jdbc.queryForObject("select summary_attempts from stock_event_analyses where id = ?", Integer.class, id);
     }
 
     @Test
