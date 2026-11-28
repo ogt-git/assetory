@@ -150,6 +150,8 @@ assetory:
     # 원인 요약 (작업 2) — LLM 응답을 받을 때마다 시도 횟수 +1, 이 상한에 닿은 FAILED는 다시 요약하지 않는다(04 FR-CA-14)
     summary:
       max-attempts: ${ASSETORY_ANALYSIS_SUMMARY_MAX_ATTEMPTS:3}
+      # 요약 입력 공시 최대 건수 (작업 3, D5) — 당일 공시를 먼저 채우고 남는 자리에 전날 공시, 출력은 날짜순
+      max-disclosures: ${ASSETORY_ANALYSIS_SUMMARY_MAX_DISCLOSURES:10}
     # PENDING 분석 재시도 (Q-6, ANL-7) — 생성 후 window 안, |변동률| 큰 순 · 1회 max-per-run건을 기존 근거 수집 경로로 다시 수집
     # 수집 재시도의 상한은 시간 창이다(기본 24시간 ÷ 30분 = 최대 48회). 창이 지난 PENDING은 실행 첫 단계에서 FAILED로 종결한다(작업 2 — NO_EVIDENCE가 아님)
     # 켜짐 기본값은 일일 배치 설정을 따른다(잠정 종가 보정과 같은 방식) — 재시도만 끄려면 ASSETORY_ANALYSIS_RETRY_ENABLED=false

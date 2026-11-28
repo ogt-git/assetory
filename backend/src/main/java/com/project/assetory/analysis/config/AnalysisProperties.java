@@ -44,8 +44,9 @@ public record AnalysisProperties(@NotNull @Valid MarketMove marketMove, @Positiv
     }
 
     /**
-     * @param maxAttempts 분석 1건의 요약 시도 상한(LLM 응답 기준) — 이 횟수에 닿은 FAILED는 다시 요약하지 않는다(StockEventAnalysis.isSummaryRetryable)
+     * @param maxAttempts    분석 1건의 요약 시도 상한(LLM 응답 기준) — 이 횟수에 닿은 FAILED는 다시 요약하지 않는다(StockEventAnalysis.isSummaryRetryable)
+     * @param maxDisclosures 요약 입력에 넣을 공시 최대 건수 (작업 3, D5) — 당일 먼저, 남는 자리에 이전 날짜(CauseSummaryPromptBuilder)
      */
-    public record Summary(@Positive int maxAttempts) {
+    public record Summary(@Positive int maxAttempts, @Positive int maxDisclosures) {
     }
 }
