@@ -17,6 +17,7 @@
 | 규칙 | stock_event_analyses | `market_index_code` = 근거 수집 때 한투 종목정보 시장 구분(STK→KOSPI · KSQ→KOSDAQ), 조회 실패 · 그 밖의 시장은 NULL (§5.1) |
 | 규칙 | stock_event_analyses | `analysis_status` 의미 정리 — COLLECTING = 수집 완료 · 요약 대기, SUMMARY_SKIPPED 사유 확장(공시 없음 · 소급 전용), FAILED = 요약 실패 · 수집 만료, 시장 동반 기준 2.0%p (§5.1) |
 | 규칙 | stock_event_analyses | SUMMARY_SKIPPED 사유에 "공시가 모두 장 마감 후 공개" 추가 — 요약 직전 조립 단계 판정 (2026-11-29 보완) |
+| 규칙 | stock_event_analyses | 요약 서비스 상태 규칙(작업 7, 2026-11-29 보완) — 요약 대기 만료(창 밖 COLLECTING → SUMMARY_SKIPPED), 재시도 FAILED는 한도 · 후보 0명 · 입력 없음이어도 FAILED 유지 (§5.1 · §11) |
 | 추가 | stock_event_analyses | `summary_attempts` INT D:0 — 요약 시도 횟수, 최대 3회(설정값) 후 FAILED 종결. 0 = 수집에서 멈춤, 상한 = 요약 포기. prod는 첫 배포 전이라 ALTER 불필요 (§5.1, `docs/ops/schema-changes.md`) |
 | 규칙 | event_sources | `published_at` — DART는 NULL(날짜는 접수번호 앞 8자리), 뉴스 `source_name` = 원문 host, `created_at` = 보관 기준(20일), MACRO 유형은 현재 미사용 (§5.2) |
 | 규칙 | user_market_events | `summary_provided` — 요약 생성 시 연결 이벤트 일괄 true, 이후 생성 이벤트는 생성 시 반영, 생성 시 분석을 공유 락으로 읽음 (§5.3) |
@@ -776,10 +777,10 @@ other_change_amount  = day_change_amount − market_change_amount
 | COLLECTING | 근거 수집 완료 · **공시가 있어 요약 대기** |
 | ANALYZED | 요약 완료 — 출력 검사 통과 |
 | NO_EVIDENCE | 근거 0건 — **정상 결과**, LLM 미호출 |
-| SUMMARY_SKIPPED | 근거는 있지만 요약하지 않음 — 한도 · 예산 초과, **공시 없음(뉴스만 — 뉴스는 LLM 입력 제외)**, **공시가 모두 장 마감 후 공개**(요약 직전 프롬프트 조립에서 판정), **연동 직후 소급 전용 분석** |
+| SUMMARY_SKIPPED | 근거는 있지만 요약하지 않음 — 한도 · 예산 초과, **공시 없음(뉴스만 — 뉴스는 LLM 입력 제외)**, **공시가 모두 장 마감 후 공개**(요약 직전 프롬프트 조립에서 판정), **연동 직후 소급 전용 분석**, **요약 대기 만료**(생성 후 24시간 창 안에 요약하지 못한 COLLECTING — 키 없음 · Redis 장애 · 락 경합, 재시도 실행 둘째 단계에서 종결). 재시도 중인 FAILED는 한도 · 예산 초과 · 차감 후보 0명 · 입력 없음이어도 SUMMARY_SKIPPED로 바꾸지 않고 FAILED 그대로 둔다(시도 횟수 그대로) |
 | FAILED | 요약 실패(LLM 호출 실패 · 출력 검사 탈락) 또는 **수집 만료** — 요약 실패는 `summary_attempts`가 1 이상 상한 미만이면 재시도, 상한이면 종결. 수집이 생성 후 24시간 안에 끝나지 않은 분석은 근거 재수집 배치 첫 단계에서 FAILED로 종결(시도 횟수 0 — 재시도 안 함) |
 
-> 전이: PENDING → COLLECTING / NO_EVIDENCE / SUMMARY_SKIPPED / FAILED(수집 만료), COLLECTING → ANALYZED / SUMMARY_SKIPPED / FAILED, FAILED → ANALYZED / FAILED(재시도). 구현 현황: 수집 · 판정 · 요약 생략 · 요약 완료(ANALYZED) · 요약 실패(재시도 포함) 전이와 수집 만료는 완료. 실제 요약 호출 · FAILED 재요약 대상 조회는 요약 서비스(AI-5)에서 구현
+> 전이: PENDING → COLLECTING / NO_EVIDENCE / SUMMARY_SKIPPED / FAILED(수집 만료), COLLECTING → ANALYZED / SUMMARY_SKIPPED / FAILED, FAILED → ANALYZED / FAILED(재시도). 구현 현황: 수집 · 판정 · 요약 생략 · 요약 완료 · 요약 실패 · 수집 만료 · **요약 대기 만료(COLLECTING → SUMMARY_SKIPPED)** · **요약 서비스(AI-5)와 재시도 실행 연결** 모두 구현됨(2026-11-29). 재시도 실행 = ① PENDING 만료 → ② 요약 대기 만료 → ③ PENDING 재수집 → ④ 요약(COLLECTING · 재시도 FAILED, |변동률| 큰 순 · 단계당 최대 50건). 재시도하지 않는 호출 오류(인증 · 잘못된 요청 · 크레딧 소진)가 나오면 그 실행의 요약을 멈춘다
 
 **evidence_status 판정**
 | 상태 | 화면 표현 | 조건 |
@@ -1147,13 +1148,15 @@ CODEF 증권 수집(ACTIVE 연동만, AUTH_FAILED · EXPIRED는 호출 없이 �
       ├ 공시 없음(뉴스만) · 소급 전용 → SUMMARY_SKIPPED
       ├ 공시 일시 오류 → PENDING 유지(24시간 안 재수집, 지나면 FAILED 종결)
       └ 공시 있음 → COLLECTING
-  ↓ 요약 (프롬프트 조립 AI-2는 구현됨, 요약 서비스 AI-5 — 구현 예정)
+  ↓ 요약 (AI-5 구현됨 — 재시도 실행 30분의 요약 단계. 배치 분석 단계 BAT-1은 연결 예정)
+  → Redis 락 lock:analysis:* (수집과 같은 키) → 이미 ANALYZED면 호출 0회 · 키 없으면 상태 그대로
   → 공시 → 프롬프트 조립(장 마감 후 공시 제외 · 상한 10건)
       ├ 넣을 공시 없음(공시가 모두 장 마감 후 공개) → SUMMARY_SKIPPED
   → 차감 후보 중 한도 남은 첫 1명 · 전역 예산 확인 → LLM → 출력 검사
       ├ 통과 → ANALYZED → 연결 이벤트 summary_provided 일괄 true
       ├ 한도 · 예산 초과 → SUMMARY_SKIPPED (근거는 제공)
-      └ 호출 실패 · 검사 탈락 → FAILED (summary_attempts 최대 3회까지 재시도)
+      ├ 상한 확인 불가(Redis 장애) → 상태 그대로 (다음 실행에서 다시, 창이 지나면 요약 대기 만료)
+      └ 호출 실패 · 검사 탈락 → FAILED (summary_attempts 최대 3회까지 재시도, 재시도 중 FAILED는 한도 초과여도 FAILED 유지)
   ↓ 알림
   → 변동률 큰 순 정렬 → 상위 3건 개별 알림, 나머지 묶음 1건
   → 알림 큐(구현 방식 [구현 시 확정]) → 워커 → 웹 푸시 · 텔레그램(연결한 사용자만) → notification_deliveries
