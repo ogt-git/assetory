@@ -70,10 +70,13 @@ public record StockEventDetailResponse(
             @Schema(example = "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261116000001") String url,
             @Schema(description = "이벤트 날 장 마감 이후 공개 여부. 같은 날 · 시각 없음이면 null(판정 불가)") Boolean afterClose) {}
 
-    @Schema(name = "StockEventDetailNews", description = "같은 날 보도 — 네이버 뉴스 검색 결과 그대로. sourceName은 원문 링크의 host")
+    @Schema(name = "StockEventDetailNews", description = "같은 날 보도 — 네이버 뉴스 검색 결과. 제목 · 요약은 강조 태그 제거 · "
+            + "HTML 엔티티 변환한 텍스트(원문은 저장소에 유지). sourceName은 원문 링크의 host")
     public record News(
-            @Schema(example = "기사 제목") String title,
-            @Schema(example = "기사 요약") String snippet,
+            @Schema(description = "강조 태그 제거 · HTML 엔티티 변환된 텍스트(원문은 저장소에 유지). 화면은 텍스트로만 렌더링",
+                    example = "기사 제목") String title,
+            @Schema(description = "강조 태그 제거 · HTML 엔티티 변환된 텍스트(원문은 저장소에 유지). 없으면 null",
+                    example = "기사 요약") String snippet,
             @Schema(example = "www.example.com") String sourceName,
             @Schema(description = "게시일. 알 수 없으면 null", example = "2026-11-16") LocalDate publishedDate,
             @Schema(description = "게시 시각. 알 수 없으면 null", example = "2026-11-16T10:32:00") LocalDateTime publishedAt,
