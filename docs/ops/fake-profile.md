@@ -1,6 +1,6 @@
 # fake 프로필 — 데모 계정으로 화면 확인하기
 
-> 관련: C1(fake 프로필 + 데모 계정), 05 §4.7 · §4.8(asset_snapshots · asset_detail_snapshots), 01 §14 #19(누락일 표시)
+> 관련: C1(fake 프로필 + 데모 계정), FAKE-1(가짜 OpenAI), 05 §4.7 · §4.8(asset_snapshots · asset_detail_snapshots), 01 §14 #19(누락일 표시)
 > 실제 한투 · CODEF 키나 계좌 없이, 며칠 치 자산 기록이 쌓인 상태를 브라우저에서 확인하기 위한 **로컬 전용** 실행 방식이다.
 
 ---
@@ -94,6 +94,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | DART | 가짜 서버(`FakeDartServer`) — `/api/list.json`(고유번호 · 유형 · 접수일 범위 · 페이지) · `/api/corpCode.xml`(등록 회사로 ZIP 즉석 생성). 실제 `DartApiClient` · 고유번호 캐시를 그대로 거친다. 더미 키 `fake-only-dart-api-key` |
 | 네이버 뉴스 | 가짜 서버(`FakeNaverNewsServer`) — `/search/v1/news`(종목명 검색, 최신순 · 페이지). 실제 `NaverNewsApiClient`를 그대로 거친다. 더미 키 `fake-only-naver-client-id` · `fake-only-naver-client-secret` |
 | ECOS | 가짜 서버(`FakeEcosServer`) — `/api/StatisticSearch/{키}/…`(경로에서 통계표 · 기간 · 항목). 실제 `EcosApiClient`를 그대로 거친다. 더미 키 `fake-only-ecos-api-key` |
+| OpenAI | 가짜 서버(`FakeOpenAiServer`, FAKE-1) — `POST /v1/chat/completions`. 실제 `OpenAiApiClient`를 그대로 거친다. 더미 키 `fake-only-openai-api-key` · 모델 `fake-only-model`. 응답은 **종목별 등록**: 문장(`respond`) 또는 실패 모드(`fail` — 401 · 500, `slow` — 지연). user 메시지에서 가장 먼저 나오는 등록 종목명으로 고른다(같은 위치면 긴 이름). 등록이 없으면 기본 문장 "주가가 움직인 날 앞뒤로 접수된 공시가 있었습니다." 요약 서비스(AI-5)가 생기기 전이라 지금은 데모 시드가 부르지 않는다 |
 | CODEF | `FakeCodefApiClient`가 고정 응답을 준다. 연동은 항상 성공한다(새로 연동한 계좌는 예수금 100만 원 + 005930 10주 + 069500 5주). demo1 · demo3 수동 새로고침은 마지막 기록과 같은 구성을 받는다 |
 | 메일 | 보내지 않고 인증코드를 로그에 출력한다(`[LocalMail]`). 화면에서 가입 · 비밀번호 재설정을 시험할 때 로그에서 코드를 본다 |
 | 일일 배치(16:00) | 꺼져 있다. 기록은 시드가 넣는다 |
@@ -103,6 +104,11 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 - 가짜 DART · 네이버 · ECOS 서버는 공식 문서 기준 형식이다(실응답 미대조). **B0 실호출 결과가 문서와 다르면 함께 고칠 파일**:
   - 픽스처: `backend/src/test/resources/dart/*.json` · `naver/*.json` · `ecos/*.json` · `kis/index-daily-*.json`
   - 가짜 서버: `backend/src/test/java/.../e2e/FakeDartServer.java` · `FakeNaverNewsServer.java` · `FakeEcosServer.java` · `FakeKisServer.java`(업종지수)
+- 가짜 OpenAI 서버도 공식 문서 기준 가정 형식이다(실응답 미대조). **작업 6 실호출(`llmLiveTest`) 결과가 다르면 함께 고칠 파일**:
+  - 픽스처: `backend/src/test/resources/openai/*.json`
+  - 가짜 서버: `backend/src/test/java/.../e2e/FakeOpenAiServer.java`(응답 · 오류 본문, 요청 형식 검사)
+  - 클라이언트 테스트: `backend/src/test/java/.../ai/openai/OpenAiApiClientTest.java` · `OpenAiResponseParserTest.java`
+- **fake에 실제 OpenAI 키를 넣지 않는다.** 기동할 때 OpenAI base-url이 가짜 서버가 아니거나 키가 `fake-only-`로 시작하지 않으면 기동이 실패한다(`FakeOpenAiConfig`). 실패하면 환경변수 `OPENAI_API_KEY` · `ASSETORY_AI_OPENAI_API_KEY` · `ASSETORY_AI_OPENAI_BASE_URL`을 지우고 다시 띄운다
 
 - **가격은 가짜다.** 종목코드 · 이름만 실제 값이고, 시세는 고정 시드로 만든 값이라 실제 가격과 관계없다.
 - 계좌번호 · connectedId · 키는 모두 더미 값이다.
@@ -119,6 +125,7 @@ fake 코드와 설정은 **테스트 소스에만** 있다. `./gradlew bootJar` 
 | `FakeKisConfig` | 가짜 한투 서버 + base-url 교체 |
 | `FakeCodefConfig` · `FakeCodefApiClient` | 가짜 CODEF(`@Primary`) |
 | `FakeEvidenceConfig` | 가짜 DART · 네이버 · ECOS 서버 + base-url 교체 (B5) |
+| `FakeOpenAiConfig` | 가짜 OpenAI 서버 + base-url 교체, 기동 시 base-url · 키 검사 (FAKE-1) |
 | `FakeSeedConfig` · `DemoDataSeeder` | 기동 직후 데모 데이터 시드. 기록은 실제 `SnapshotSaveService`로 날짜 오름차순 저장. 순서 = 시세 → 지수 · 지표 → 기록 → 급등락 감지 → 근거 |
 | `DemoEvidenceSeeder` | 지수 · 지표 · 근거 데모 — 가짜 서버 등록 후 실제 `MacroIndicatorCollectService` · `EvidenceCollectService` 실행 (B5, 빈 아님) |
 | `DemoScenario` | 날짜 · 시세 · 수량 · 수집 결과 · 지수 · 지표 · 공시 · 기사를 만드는 순수 계산(`DemoScenarioTest`로 고정) |
