@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+import { paths } from '@/app/paths'
 import type {
   AssetType,
   SnapshotDetailAssetClassItem,
@@ -87,7 +89,7 @@ function DetailBody({ data }: { data: SnapshotDetailResponse }) {
       {data.events.length > 0 && (
         <ul className="flex flex-col gap-1">
           {data.events.map((event) => (
-            <EventRow key={event.ticker} event={event} />
+            <EventRow key={event.ticker} event={event} date={data.date} />
           ))}
         </ul>
       )}
@@ -104,10 +106,16 @@ function DetailBody({ data }: { data: SnapshotDetailResponse }) {
 }
 
 /**
- * 그날 급등락 이벤트 1줄 (A6, 03 S-02 펼침) — "🔔 종목명 ±변동률 · 내 평가금액 ±금액".
- * 원인 · 근거는 보여주지 않는다(근거 수집 · 원인 분석 화면은 11주차). 금액이 없으면(연동 전 이벤트) 금액 부분을 뺀다
+ * 그날 급등락 이벤트 1줄 (A6, 03 S-02 펼침) — "🔔 종목명 ±변동률 · 내 평가금액 ±금액 [원인 보기]".
+ * 원인 · 근거는 여기서 보여주지 않고 [원인 보기]로 S-04에 맡긴다(FE-2). 금액이 없으면(연동 전 이벤트) 금액 부분을 뺀다
  */
-function EventRow({ event }: { event: SnapshotDetailEventItem }) {
+function EventRow({
+  event,
+  date,
+}: {
+  event: SnapshotDetailEventItem
+  date: string
+}) {
   return (
     <li className="flex flex-wrap items-baseline gap-x-1.5 text-sm">
       <span role="img" aria-label="이벤트">
@@ -125,6 +133,12 @@ function EventRow({ event }: { event: SnapshotDetailEventItem }) {
           </span>
         </span>
       )}
+      <Link
+        to={paths.analysis(event.ticker, date)}
+        className="ml-auto shrink-0 rounded border bg-white px-2 py-0.5 text-xs"
+      >
+        원인 보기
+      </Link>
     </li>
   )
 }

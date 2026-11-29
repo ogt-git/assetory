@@ -271,7 +271,7 @@ function RecordRow({ record, open, onToggle }: RowProps) {
             <span aria-hidden="true">{change > 0 ? ' ▲' : ' ▼'}</span>
           )}
           {record.hasEvent && (
-            // 그날 이벤트가 있다는 표시만 — 원인 분석(S-04)이 생기면 연결한다
+            // 그날 이벤트가 있다는 표시만 — 행을 펼치면 이벤트 줄에 [원인 보기](S-04)가 있다
             <span role="img" aria-label="이벤트 있음" className="ml-1">
               🔔
             </span>
