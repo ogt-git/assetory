@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { paths } from '@/app/paths'
 import AssetComposition from '@/features/asset/AssetComposition'
 import AssetSummary from '@/features/asset/AssetSummary'
@@ -30,13 +30,22 @@ export default function DashboardPage() {
     <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold">대시보드</h1>
-        <button
-          type="button"
-          className="rounded border px-3 py-1 text-sm"
-          onClick={() => void onLogout()}
-        >
-          로그아웃
-        </button>
+        <div className="flex gap-2">
+          {/* S-10 진입 — 03 §1 프로필 메뉴가 생기기 전 임시 동선(알림 설정 작업 때 프로필 메뉴로 옮긴다) */}
+          <Link
+            to={paths.connect()}
+            className="rounded border px-3 py-1 text-sm"
+          >
+            계좌 연동
+          </Link>
+          <button
+            type="button"
+            className="rounded border px-3 py-1 text-sm"
+            onClick={() => void onLogout()}
+          >
+            로그아웃
+          </button>
+        </div>
       </header>
 
       {/* 기록이 하나도 없다고 확인된 경우에만 영역 대신 안내를 보여준다. 불러오는 중 · 오류면 영역별 상태를 그대로 보여준다 */}
