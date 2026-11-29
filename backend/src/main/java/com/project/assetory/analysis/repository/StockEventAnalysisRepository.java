@@ -60,6 +60,33 @@ public interface StockEventAnalysisRepository extends JpaRepository<StockEventAn
     int expirePendingCreatedBefore(@Param("since") LocalDateTime since, @Param("now") LocalDateTime now);
 
     /**
+     * 요약 대상 (작업 7, AI-5) — created_at ≥ since이면서 COLLECTING(요약 대기) 또는 FAILED이고 1 ≤ 시도 횟수 < 상한(요약 재시도,
+     * StockEventAnalysis.isSummaryRetryable과 같은 조건). 시도 0회 FAILED(수집 만료) · 상한 도달은 제외. 정렬은 AnalysisPriority와 같다
+     * (|변동률| 큰 순 → created_at → id). 창 밖 COLLECTING은 expireCollectingCreatedBefore가 같은 since로 종결한다
+     */
+    @Query("""
+            select a from StockEventAnalysis a
+            where a.createdAt >= :since
+              and (a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.COLLECTING
+                   or (a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.FAILED
+                       and a.summaryAttempts >= 1 and a.summaryAttempts < :maxAttempts))
+            order by abs(a.changeRate) desc, a.createdAt, a.id""")
+    List<StockEventAnalysis> findSummaryTargets(@Param("since") LocalDateTime since, @Param("maxAttempts") int maxAttempts, Limit limit);
+
+    /**
+     * 요약 대기 만료 (작업 7 D3) — 재시도 창(created_at ≥ since) 밖의 COLLECTING을 SUMMARY_SKIPPED로 한 번에 종결한다.
+     * 키 없음 · Redis 장애 · 락 경합으로 창 안에 요약하지 못한 분석이 COLLECTING으로 영구히 남지 않게 한다. findSummaryTargets와 같은 since를
+     * 쓰면 두 조건이 정확히 나뉜다(창 안 = 요약 대상, 창 밖 = 만료). 시도 횟수 · 요약은 건드리지 않는다. 벌크 UPDATE라 updated_at을 직접 넣는다
+     * (expirePendingCreatedBefore와 같은 방식). 반환 = 만료한 행 수. 호출자 트랜잭션 안에서 부른다
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update StockEventAnalysis a set a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.SUMMARY_SKIPPED,
+                a.updatedAt = :now
+            where a.analysisStatus = com.project.assetory.analysis.domain.AnalysisStatus.COLLECTING and a.createdAt < :since""")
+    int expireCollectingCreatedBefore(@Param("since") LocalDateTime since, @Param("now") LocalDateTime now);
+
+    /**
      * 공유 락 읽기 (Q-8 d) — MySQL FOR SHARE. REPEATABLE READ의 스냅샷이 아니라 최신 커밋 상태를 읽고, 호출자 트랜잭션이 끝날 때까지
      * 행에 공유 락을 잡는다. 그동안 다른 트랜잭션의 상태 UPDATE(예: 요약 완료 ANALYZED)는 이 트랜잭션이 커밋할 때까지 기다린다
      */
