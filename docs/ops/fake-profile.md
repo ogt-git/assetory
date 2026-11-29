@@ -72,11 +72,11 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | 평일 전 | 종목 | 공시 | 뉴스 | KOSPI · KOSDAQ | 분석 상태 · 시연 |
 |---|---|---|---|---|---|
 | 200 | 005930 +7% | 없음 | 없음 | 거의 평탄(+0.1%) | **NO_EVIDENCE** · NOT_FOUND — 근거 0건 "찾지 못함"(FR-CA-07), 개별 움직임 |
-| 45 | 035720 −8% | 2건(B · I) | 없음 — 뉴스 보관 기한(20일)이 지난 이벤트 | 같은 방향으로 크게(KOSPI −4.5% · KOSDAQ −4%) | COLLECTING · RELATED_FOUND — 공시만 |
+| 45 | 035720 −8% | 2건(B · I) | 없음 — 뉴스 보관 기한(20일)이 지난 이벤트 | 같은 방향으로 크게(KOSPI −4.5% · KOSDAQ −4%) | **FAILED**(요약 실패, 시도 1) · RELATED_FOUND — 공시만, 요약 시드가 500 실패로 만든다 |
 | 45 | 069500(ETF) −5.5% | 수집 대상 아님 | 수집 대상 아님 | KOSPI −4.5% | **NO_EVIDENCE · MARKET_MOVE** — 초과 변동 −1.0%p, 시장 동반(Q-1 · Q-2) |
-| 5 | 005930 +6.1% | 2건(B · I) | 기사 5건 등록 → **3건 저장** | 거의 평탄(+0.1%) | COLLECTING · RELATED_FOUND — 공시 + "같은 날 보도" |
+| 5 | 005930 +6.1% | 2건(B · I) | 기사 5건 등록 → **4건 저장** | 거의 평탄(+0.1%) | **ANALYZED** · RELATED_FOUND — 공시 + "같은 날 보도" + 요약 문장 |
 
-- 5평일 전 기사 5건: 장중(10:30) · **장 마감 후(16:10, FR-CA-08 구분)** · 제목에 종목명이 없는 기사(제목 필터로 빠짐) · 같은 원문 URL 재전송(중복 제거로 빠짐) · 전날 기사.
+- 5평일 전 기사 5건: 장중(10:30) · **장 마감 후(16:10, FR-CA-08 구분)** · 제목에 종목명이 없는 업종 기사(남는다) · 같은 원문 URL 재전송(10:35) · 전날 기사. 같은 원문 URL 2건은 중복 제거로 1건만 남는다 — 실측(2026-11-30)에서는 10:35 재전송본이 남고 10:30 기사가 빠졌다. 저장 4건 = 재전송 · 업종 · 장 마감 후 · 전날
 - 지수 · 지표는 마지막 기록일과 이벤트일마다 `MacroIndicatorCollectService`를 돌려 넣는다(45일 창 — 이벤트일 · 전일이 채워진다). 기준금리는 값만(변동률 NULL), 원/달러는 직접 계산.
 - 공시 보고서명 · 기사 제목 · 링크(`news.demo.example`)는 모두 지어낸 문구다. 실제 공시 · 기사와 관계없다. 가짜 DART 고유번호도 더미(`9000000x`)다.
 - **ETF는 시장 비교만** — ETF(069500)는 공시 · 뉴스 수집 대상이 아니고(FR-CA-01 · 02), 급락일에 KOSPI와 함께 떨어지는 시장 동반 사례로 쓴다. 가짜 한투 종목정보는 데모 종목 모두 `mket_id_cd = STK`(KOSPI 비교)다.
@@ -86,6 +86,20 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 - FAILED 날은 수기 자산 값도 비워서 만들었다. 실제 배치에서는 수기 자산 값이 항상 있으므로 수기 자산이 있는 사용자는 FAILED가 되지 않는다. 화면의 FAILED 표시 확인용이다.
 - 시세 수집 실패로 둔 (종목, 날짜)는 `stock_prices`에도 없다.
 
+### demo1 요약 데모 (작업 9, FAKE-3 최소 범위)
+
+근거 수집이 끝난 뒤(COLLECTING) 시드가 가짜 OpenAI에 종목별 시나리오를 등록하고 **실제 `CauseSummaryService`**를 돌린다(DB 직접 insert 없음, `DemoSummarySeeder`).
+
+| 평일 전 | 종목 | 가짜 OpenAI 시나리오 | 결과 |
+|---|---|---|---|
+| 5 | 005930 삼성전자 | 정상 문장(숫자 없음 — 출력 검사 통과) | ANALYZED, 시도 1, 연결 이벤트 `summary_provided = true` |
+| 45 | 035720 카카오 | 500(SERVER_ERROR, 재시도 가능한 오류) | FAILED, 시도 1, 요약 없음 |
+
+- fake는 근거 재수집(30분 재시도 실행)이 꺼져 있어 FAILED가 그대로 남는다. 401은 설정 오류로 분류돼 재시도 실행의 요약을 멈추므로 쓰지 않는다.
+- 10평일 전 035720(공시 없음 · 뉴스만)은 SUMMARY_SKIPPED라 요약 대상이 아니다 — 카카오에 500이 걸려 있어도 호출되지 않는다.
+- 가짜 서버는 **종목명으로만** 매칭한다. 같은 종목의 다른 날짜에 다른 결과를 줄 수 없어, 한도 초과 · 장 마감 후만 같은 나머지 시나리오(FAKE-3)는 등록 키에 날짜를 넣는 확장이 필요하다.
+- 시드 로그 `[FakeSeed] 데모 데이터 준비 완료` 의 `요약 [...]`에 대상별 결과(종목@날짜=결과/상태)만 남긴다(요약 본문 없음).
+
 ## 4. 가짜 외부 연동
 
 | 대상 | 동작 |
@@ -94,7 +108,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | DART | 가짜 서버(`FakeDartServer`) — `/api/list.json`(고유번호 · 유형 · 접수일 범위 · 페이지) · `/api/corpCode.xml`(등록 회사로 ZIP 즉석 생성). 실제 `DartApiClient` · 고유번호 캐시를 그대로 거친다. 더미 키 `fake-only-dart-api-key` |
 | 네이버 뉴스 | 가짜 서버(`FakeNaverNewsServer`) — `/search/v1/news`(종목명 검색, 최신순 · 페이지). 실제 `NaverNewsApiClient`를 그대로 거친다. 더미 키 `fake-only-naver-client-id` · `fake-only-naver-client-secret` |
 | ECOS | 가짜 서버(`FakeEcosServer`) — `/api/StatisticSearch/{키}/…`(경로에서 통계표 · 기간 · 항목). 실제 `EcosApiClient`를 그대로 거친다. 더미 키 `fake-only-ecos-api-key` |
-| OpenAI | 가짜 서버(`FakeOpenAiServer`, FAKE-1) — `POST /v1/chat/completions`. 실제 `OpenAiApiClient`를 그대로 거친다. 더미 키 `fake-only-openai-api-key` · 모델 `fake-only-model`. 응답은 **종목별 등록**: 문장(`respond`) 또는 실패 모드(`fail` — 401 · 500, `slow` — 지연). user 메시지에서 가장 먼저 나오는 등록 종목명으로 고른다(같은 위치면 긴 이름). 등록이 없으면 기본 문장 "주가가 움직인 날 앞뒤로 접수된 공시가 있었습니다." 요약 서비스(AI-5)가 생기기 전이라 지금은 데모 시드가 부르지 않는다 |
+| OpenAI | 가짜 서버(`FakeOpenAiServer`, FAKE-1) — `POST /v1/chat/completions`. 실제 `OpenAiApiClient`를 그대로 거친다. 더미 키 `fake-only-openai-api-key` · 모델 `fake-only-model`. 응답은 **종목별 등록**: 문장(`respond`) 또는 실패 모드(`fail` — 401 · 500, `slow` — 지연). user 메시지에서 가장 먼저 나오는 등록 종목명으로 고른다(같은 위치면 긴 이름). 등록이 없으면 기본 문장 "주가가 움직인 날 앞뒤로 접수된 공시가 있었습니다." 데모 시드는 005930 · 035720 두 분석에만 시나리오를 등록한다(아래 "요약 데모") |
 | CODEF | `FakeCodefApiClient`가 고정 응답을 준다. 연동은 항상 성공한다(새로 연동한 계좌는 예수금 100만 원 + 005930 10주 + 069500 5주). demo1 · demo3 수동 새로고침은 마지막 기록과 같은 구성을 받는다 |
 | 메일 | 보내지 않고 인증코드를 로그에 출력한다(`[LocalMail]`). 화면에서 가입 · 비밀번호 재설정을 시험할 때 로그에서 코드를 본다 |
 | 일일 배치(16:00) | 꺼져 있다. 기록은 시드가 넣는다 |
@@ -126,8 +140,9 @@ fake 코드와 설정은 **테스트 소스에만** 있다. `./gradlew bootJar` 
 | `FakeCodefConfig` · `FakeCodefApiClient` | 가짜 CODEF(`@Primary`) |
 | `FakeEvidenceConfig` | 가짜 DART · 네이버 · ECOS 서버 + base-url 교체 (B5) |
 | `FakeOpenAiConfig` | 가짜 OpenAI 서버 + base-url 교체, 기동 시 base-url · 키 검사 (FAKE-1) |
-| `FakeSeedConfig` · `DemoDataSeeder` | 기동 직후 데모 데이터 시드. 기록은 실제 `SnapshotSaveService`로 날짜 오름차순 저장. 순서 = 시세 → 지수 · 지표 → 기록 → 급등락 감지 → 근거 |
+| `FakeSeedConfig` · `DemoDataSeeder` | 기동 직후 데모 데이터 시드. 기록은 실제 `SnapshotSaveService`로 날짜 오름차순 저장. 순서 = 시세 → 지수 · 지표 → 기록 → 급등락 감지 → 근거 → 요약 |
 | `DemoEvidenceSeeder` | 지수 · 지표 · 근거 데모 — 가짜 서버 등록 후 실제 `MacroIndicatorCollectService` · `EvidenceCollectService` 실행 (B5, 빈 아님) |
+| `DemoSummarySeeder` | 요약 데모 — 가짜 OpenAI 시나리오 등록 후 실제 `CauseSummaryService` 실행, 근거 다음 순서 (작업 9, 빈 아님, `DemoSummarySeederIntegrationTest`) |
 | `DemoScenario` | 날짜 · 시세 · 수량 · 수집 결과 · 지수 · 지표 · 공시 · 기사를 만드는 순수 계산(`DemoScenarioTest`로 고정) |
 | `backend/src/test/resources/application-fake.yml` | 더미 키(한투 · CODEF · DART · 네이버 · ECOS), 쿠키 Secure false, Swagger 켬, 일일 배치 · 뉴스 삭제 · 근거 재수집 끔 |
 
