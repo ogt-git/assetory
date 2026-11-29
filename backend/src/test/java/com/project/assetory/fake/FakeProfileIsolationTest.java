@@ -38,4 +38,13 @@ class FakeProfileIsolationTest extends IntegrationTestSupport {
         assertThat(context.getEnvironment().getProperty("assetory.naver.base-url")).isEqualTo("https://naverapihub.apigw.ntruss.com");
         assertThat(context.getEnvironment().getProperty("assetory.ecos.base-url")).isEqualTo("https://ecos.bok.or.kr/api");
     }
+
+    @Test
+    @DisplayName("가짜 OpenAI 서버 · FakeOpenAiConfig 빈이 없고, OpenAI base-url은 실제 기본값 · 키는 fake 더미가 아니다 (FAKE-1)")
+    void noFakeOpenAiBeansInIntegrationContext() {
+        assertThat(context.getBeanNamesForType(FakeOpenAiConfig.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(com.project.assetory.e2e.FakeOpenAiServer.class)).isEmpty();
+        assertThat(context.getEnvironment().getProperty("assetory.ai.openai.base-url")).isEqualTo("https://api.openai.com/v1");
+        assertThat(context.getEnvironment().getProperty("assetory.ai.openai.api-key", "")).doesNotStartWith("fake-only-");
+    }
 }
