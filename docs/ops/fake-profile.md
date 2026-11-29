@@ -109,7 +109,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | 네이버 뉴스 | 가짜 서버(`FakeNaverNewsServer`) — `/search/v1/news`(종목명 검색, 최신순 · 페이지). 실제 `NaverNewsApiClient`를 그대로 거친다. 더미 키 `fake-only-naver-client-id` · `fake-only-naver-client-secret` |
 | ECOS | 가짜 서버(`FakeEcosServer`) — `/api/StatisticSearch/{키}/…`(경로에서 통계표 · 기간 · 항목). 실제 `EcosApiClient`를 그대로 거친다. 더미 키 `fake-only-ecos-api-key` |
 | OpenAI | 가짜 서버(`FakeOpenAiServer`, FAKE-1) — `POST /v1/chat/completions`. 실제 `OpenAiApiClient`를 그대로 거친다. 더미 키 `fake-only-openai-api-key` · 모델 `fake-only-model`. 응답은 **종목별 등록**: 문장(`respond`) 또는 실패 모드(`fail` — 401 · 500, `slow` — 지연). user 메시지에서 가장 먼저 나오는 등록 종목명으로 고른다(같은 위치면 긴 이름). 등록이 없으면 기본 문장 "주가가 움직인 날 앞뒤로 접수된 공시가 있었습니다." 데모 시드는 005930 · 035720 두 분석에만 시나리오를 등록한다(아래 "요약 데모") |
-| CODEF | `FakeCodefApiClient`가 고정 응답을 준다. 연동은 항상 성공한다(새로 연동한 계좌는 예수금 100만 원 + 005930 10주 + 069500 5주). demo1 · demo3 수동 새로고침은 마지막 기록과 같은 구성을 받는다 |
+| CODEF | `FakeCodefApiClient`가 고정 응답을 준다. 연동은 항상 성공한다(새로 연동한 계좌는 예수금 100만 원 + 005930 10주 + 069500 5주 + 000660 3주 — 000660은 Q-4 소급 전용 분석 시연용). demo1 · demo3 수동 새로고침은 마지막 기록과 같은 구성을 받는다 |
 | 메일 | 보내지 않고 인증코드를 로그에 출력한다(`[LocalMail]`). 화면에서 가입 · 비밀번호 재설정을 시험할 때 로그에서 코드를 본다 |
 | 일일 배치(16:00) | 꺼져 있다. 기록은 시드가 넣는다 |
 | 근거 재수집(30분) | 꺼져 있다(`assetory.analysis.retry.enabled: false`). 데모 근거는 시드가 실제 수집 서비스로 넣는다 |
@@ -127,6 +127,21 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 - **가격은 가짜다.** 종목코드 · 이름만 실제 값이고, 시세는 고정 시드로 만든 값이라 실제 가격과 관계없다.
 - 계좌번호 · connectedId · 키는 모두 더미 값이다.
 - demo2는 인증 만료 계좌라 수동 새로고침 대상이 아니다(`CONNECTION_NOT_FOUND`, 기존 규칙).
+
+### 계좌 연동 화면(S-10) 시연 절차 (작업 10)
+
+입력값은 아래 더미 값만 쓴다(실제 아이디 · 비밀번호 · 계좌번호 금지). 가짜 CODEF는 인증 방식과 값에 관계없이 성공한다.
+예: 아이디 `test-only-id`, 비밀번호 `test-only-pw`, 계좌번호 `00000000001`. 인증서 방식은 아무 파일이나 `.der` · `.key`로 골라 전송까지만 확인한다.
+
+| 계정 | 순서 | 볼 것 |
+|---|---|---|
+| demo4 | 대시보드 [계좌 연동] → 증권사 선택 → [아이디] → 입력 → [연결하기] | "아직 수집 기록이 없어요" → 몇 초 뒤 마지막 수집 시각 표시(자동 갱신). 대시보드는 "아직 자산 기록이 없어요" 그대로(일별 기록은 정해진 시각에만 — fake는 일일 배치 꺼짐) |
+| demo4 | [증권 계좌 새로고침] 두 번 | 계정별 "완료" + 다음 가능 시각 → 쿨다운 "N분 N초 뒤에 다시 시도할 수 있어요"(5분) |
+| demo4 | [해지] → 확인 → 같은 증권사 다시 연결 | 해지 확인 문구 → 빈 목록 → 다시 연결하면 정상 + 수집 시각 갱신, 현재 보유 종목 다시 채워짐 |
+| demo2 | 삼성증권 "인증 실패" → [다시 연결] | 증권사가 미리 선택된 폼 → 연결 → "정상", 수집 시각 갱신 |
+| demo1 | 삼성증권을 새로 연결 | "이미 연동된 금융기관입니다." |
+
+- 일부 계좌만 실패하는 새로고침(502)은 가짜 CODEF가 항상 성공해 재현되지 않는다.
 
 ## 5. 구성 — 운영 jar에 포함되지 않음
 
