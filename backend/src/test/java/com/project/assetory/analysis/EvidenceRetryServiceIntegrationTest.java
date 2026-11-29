@@ -1,6 +1,31 @@
 package com.project.assetory.analysis;
 
 import com.project.assetory.analysis.EvidenceCollectServiceIntegrationTest.FakeCollector;
+import com.project.assetory.ai.guard.LlmOutputGuard;
+import com.project.assetory.ai.guard.OutputGuardMetrics;
+import com.project.assetory.ai.openai.OpenAiApiClient;
+import com.project.assetory.ai.openai.OpenAiErrorType;
+import com.project.assetory.ai.openai.OpenAiMetrics;
+import com.project.assetory.ai.openai.OpenAiProperties;
+import com.project.assetory.ai.quota.LlmQuotaProperties;
+import com.project.assetory.ai.quota.LlmQuotaService;
+import com.project.assetory.analysis.config.AnalysisProperties;
+import com.project.assetory.analysis.summary.CauseSummaryPromptBuilder;
+import com.project.assetory.analysis.summary.CauseSummaryResult;
+import com.project.assetory.analysis.summary.CauseSummaryService;
+import com.project.assetory.e2e.FakeOpenAiServer;
+import com.project.assetory.market.config.MarketCloseProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+import java.time.Duration;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.spy;
 import com.project.assetory.analysis.dart.DartDisclosureCollector;
 import com.project.assetory.analysis.domain.AnalysisStatus;
 import com.project.assetory.analysis.domain.Direction;
@@ -222,14 +247,16 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
     @org.junit.jupiter.params.ParameterizedTest(name = "[{index}] {0}")
     @org.junit.jupiter.params.provider.EnumSource(value = AnalysisStatus.class, names = "PENDING",
             mode = org.junit.jupiter.params.provider.EnumSource.Mode.EXCLUDE)
-    @DisplayName("6-c. PENDING이 아닌 상태는 창이 지나도 만료 UPDATE에 걸리지 않는다")
+    @DisplayName("6-c. PENDING 만료 · 요약 대기 만료 외에는 창이 지나도 바뀌지 않는다 — 창 밖 COLLECTING만 SUMMARY_SKIPPED(작업 7 D3)")
     void expiryOnlyPending(AnalysisStatus status) {
         StockEventAnalysis old = pending("9.5", NOW.minusDays(3));
         jdbc.update("UPDATE stock_event_analyses SET analysis_status = ? WHERE id = ?", status.name(), old.getId());
 
         retryService.run();
 
-        assertThat(reload(old).getAnalysisStatus()).isEqualTo(status);
+        // 작업 7 D3: 창이 지난 COLLECTING은 재시도 실행 ② 단계(요약 대기 만료)가 SUMMARY_SKIPPED로 종결한다 — 명세 변경
+        AnalysisStatus expected = status == AnalysisStatus.COLLECTING ? AnalysisStatus.SUMMARY_SKIPPED : status;
+        assertThat(reload(old).getAnalysisStatus()).isEqualTo(expected);
     }
 
     @Test
@@ -281,6 +308,198 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
         retryService.run();
 
         assertThat(meterRegistry.find("batch.step.duration").tag("step", "analyze-retry").timer()).isNotNull();
+    }
+
+    // ───────── 작업 7 — 요약 대기 만료 · 요약 단계 연결 ─────────
+
+    // 가짜 OpenAI 서버(FAKE-1) — 연결 테스트의 요약 서비스만 여기에 붙인다(컨텍스트 빈은 키 없는 실제 클라이언트, D5)
+    private static final String OPENAI_KEY = "fake-only-openai-test-key";
+    private static final FakeOpenAiServer OPENAI = new FakeOpenAiServer(OPENAI_KEY);
+
+    @Autowired CauseSummaryPromptBuilder promptBuilder;
+    @Autowired LlmOutputGuard outputGuard;
+    @Autowired MarketCloseProperties marketCloseProperties;
+    @Autowired AnalysisProperties analysisProperties;
+    @Autowired TransactionTemplate tx;
+
+    @AfterAll
+    static void stopOpenAi() {
+        OPENAI.stop();
+    }
+
+    @BeforeEach
+    void resetSummaryFakes() {
+        OPENAI.reset();
+        for (String pattern : List.of("ai:quota:*", "ai:budget:*")) {
+            Set<String> keys = redis.keys(pattern);
+            if (keys != null && !keys.isEmpty()) redis.delete(keys);
+        }
+    }
+
+    @Test
+    @DisplayName("9. 컨텍스트 빈(키 없음) — 수집으로 COLLECTING이 된 분석에 요약 단계는 SKIPPED_NO_KEY만 내고 상태 · 한도가 그대로다")
+    void contextBean_summarySkippedNoKey() {
+        StockEventAnalysis analysis = pending("6.5", NOW.minusHours(1));
+        liveEvent(analysis);
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+
+        EvidenceRetryService.Result result = retryService.run();
+
+        assertThat(result.completed()).isEqualTo(1);
+        assertThat(result.summaryTargets()).isGreaterThanOrEqualTo(1);
+        assertThat(result.summaryOutcomes().keySet()).containsOnly(CauseSummaryResult.Outcome.SKIPPED_NO_KEY);
+        assertThat(result.summaryStopped()).isFalse();
+        assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+        assertThat(redis.keys("ai:*")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("10. 한 번 실행으로 PENDING 수집 → 같은 실행의 요약 단계에서 ANALYZED, 연결 이벤트 summary_provided = true")
+    void collectThenSummarizeInSameRun() {
+        StockEventAnalysis analysis = pending("-7.5", NOW.minusHours(1));
+        UserMarketEvent event = liveEvent(analysis);
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+
+        EvidenceRetryService.Result result = connected(analysisProperties).run();
+
+        assertThat(result.completed()).isEqualTo(1);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
+        assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(analysis).getSummaryAttempts()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT summary_provided FROM user_market_events WHERE id = ?", Boolean.class, event.getId()))
+                .isTrue();
+        assertThat(OPENAI.requests()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("10-b. 요약 단계 — 상한 N은 수집과 따로 세고 |변동률| 큰 순으로 고른다, since 이전 COLLECTING은 요약 대기 만료(SUMMARY_SKIPPED)")
+    void summaryOrderLimitAndExpiry() {
+        StockEventAnalysis small = collecting("6.0", NOW.minusHours(3));
+        StockEventAnalysis large = collecting("-8.0", NOW.minusHours(2));
+        StockEventAnalysis middle = collecting("7.0", NOW.minusHours(1));
+        StockEventAnalysis old = collecting("9.9", NOW.minusHours(25));
+
+        EvidenceRetryService.Result result = connected(withMaxPerRun(2)).run();
+
+        assertThat(result.summaryExpired()).isGreaterThanOrEqualTo(1);
+        assertThat(result.summaryTargets()).isEqualTo(2);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(2);
+        assertThat(reload(large).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(middle).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(small).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+        assertThat(reload(old).getAnalysisStatus()).isEqualTo(AnalysisStatus.SUMMARY_SKIPPED);
+        assertThat(reload(old).getSummaryAttempts()).isZero();
+        assertThat(OPENAI.requests()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("10-c. 요약 1건이 예외를 던져도 다음 건은 처리된다 — 예외 건수로 센다")
+    void summaryExceptionContinues() {
+        StockEventAnalysis broken = collecting("-9.0", NOW.minusHours(2));
+        StockEventAnalysis fine = collecting("6.0", NOW.minusHours(1));
+        CauseSummaryService summary = spy(summaryService(analysisProperties));
+        doThrow(new IllegalStateException("테스트 — 예상 밖 오류")).when(summary).summarize(eq(broken.getId()));
+
+        EvidenceRetryService.Result result = connected(analysisProperties, summary).run();
+
+        assertThat(result.summaryExceptions()).isEqualTo(1);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
+        assertThat(reload(fine).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(broken).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("10-d. 재시도하지 않는 오류(401) — 첫 건만 FAILED(시도 +1), 남은 대상은 호출되지 않고 상태 · 시도 그대로, ERROR 로그에 오류 유형만")
+    void nonRetryableStopsSummary(CapturedOutput output) {
+        StockEventAnalysis first = collecting("-9.0", NOW.minusHours(2));
+        StockEventAnalysis second = collecting("6.0", NOW.minusHours(1));
+        OPENAI.fail(first.getStockName(), FakeOpenAiServer.Mode.UNAUTHORIZED);
+        OPENAI.respond(second.getStockName(), "등록 문장입니다.");
+
+        EvidenceRetryService.Result result = connected(analysisProperties).run();
+
+        assertThat(result.summaryStopped()).isTrue();
+        assertThat(result.summaryOutcomes()).containsOnlyKeys(CauseSummaryResult.Outcome.FAILED);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.FAILED)).isEqualTo(1);
+        assertThat(reload(first).getAnalysisStatus()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(reload(first).getSummaryAttempts()).isEqualTo(1);
+        assertThat(reload(second).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+        assertThat(reload(second).getSummaryAttempts()).isZero();
+        assertThat(OPENAI.requests(second.getStockName())).isZero();
+        assertThat(output.getOut()).contains("이번 실행의 요약을 멈춘다 errorType=" + OpenAiErrorType.AUTH)
+                .doesNotContain(OPENAI_KEY);
+    }
+
+    @Test
+    @DisplayName("10-e. 결과 — 단계별 건수: 수집 1(공시 없음 → NO_EVIDENCE라 요약 대상 아님) · 요약 대상 1 · 결과별")
+    void resultCounts() {
+        pending("6.5", NOW.minusHours(1));
+        collecting("7.0", NOW.minusHours(1));
+
+        EvidenceRetryService.Result result = connected(analysisProperties).run();
+
+        assertThat(result.targets()).isEqualTo(1);
+        assertThat(result.completed()).isEqualTo(1);
+        assertThat(result.summaryTargets()).isEqualTo(1);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
+        assertThat(result.summaryExceptions()).isZero();
+        assertThat(result.summaryStopped()).isFalse();
+    }
+
+    // 요약 서비스만 가짜 OpenAI에 붙인 재시도 실행 — 수집 서비스 · 저장소 · Redis · 시계는 이 테스트 컨텍스트 것(D5)
+    private EvidenceRetryService connected(AnalysisProperties properties) {
+        return connected(properties, summaryService(properties));
+    }
+
+    private EvidenceRetryService connected(AnalysisProperties properties, CauseSummaryService summary) {
+        return new EvidenceRetryService(analysisRepository, evidenceCollectService, properties, meterRegistry, clock, tx, summary);
+    }
+
+    private CauseSummaryService summaryService(AnalysisProperties properties) {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        OpenAiProperties openAi = new OpenAiProperties(OPENAI.baseUrl(), OPENAI_KEY, "fake-only-model", 300, null,
+                Duration.ofSeconds(2), Duration.ofSeconds(5));
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(openAi.connectTimeout());
+        factory.setReadTimeout(openAi.readTimeout());
+        OpenAiApiClient client = new OpenAiApiClient(RestClient.builder().baseUrl(openAi.baseUrl()).requestFactory(factory).build(),
+                openAi, new OpenAiMetrics(registry));
+        LlmQuotaService quota = new LlmQuotaService(redis, new LlmQuotaProperties(10, 200, 3000), clock, registry);
+        return new CauseSummaryService(analysisRepository, eventSourceRepository, userMarketEventRepository, promptBuilder, client, openAi,
+                outputGuard, new OutputGuardMetrics(registry), quota, marketCloseProperties, properties, redis, tx, clock);
+    }
+
+    private AnalysisProperties withMaxPerRun(int maxPerRun) {
+        AnalysisProperties.Retry r = analysisProperties.retry();
+        return new AnalysisProperties(analysisProperties.marketMove(), analysisProperties.backfillCollectMax(),
+                new AnalysisProperties.Retry(r.enabled(), r.cron(), r.window(), maxPerRun), analysisProperties.pastEventsMax(),
+                analysisProperties.summary());
+    }
+
+    /** 테스트 전용 COLLECTING 분석 — 이벤트 날짜 접수 공시 1건 + 실시간 이벤트 1건, 종목명은 가짜 OpenAI 매칭용으로 매번 새로 */
+    private StockEventAnalysis collecting(String changeRate, LocalDateTime createdAt) {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 5).toUpperCase();
+        StockEventAnalysis saved = analysisRepository.saveAndFlush(
+                StockEventAnalysis.create("Q" + suffix, "재시도요약" + suffix, EVENT_DATE, new BigDecimal(changeRate)));
+        String receipt = receiptNo();
+        tx.executeWithoutResult(s -> eventSourceRepository.insertIfAbsent(saved.getId(), "DISCLOSURE", "테스트 근거 " + receipt, "DART",
+                null, "https://example.com/" + receipt, null, null, receipt, NOW));
+        jdbc.update("UPDATE stock_event_analyses SET created_at = ?, analysis_status = 'COLLECTING', evidence_count = 1 WHERE id = ?",
+                createdAt, saved.getId());
+        liveEvent(saved);
+        return saved;
+    }
+
+    private UserMarketEvent liveEvent(StockEventAnalysis analysis) {
+        StockEventAnalysis managed = analysisRepository.findById(analysis.getId()).orElseThrow();
+        return userMarketEventRepository.saveAndFlush(UserMarketEvent.create(newUser(), managed, Direction.of(managed.getChangeRate()),
+                new BigDecimal("5"), new BigDecimal("-1000.00"), new BigDecimal("1.00"), new BigDecimal("1.0000"), false));
+    }
+
+    // 테스트 전용 DART 접수번호 — 이벤트 날짜(2046-03-09) + 6자리(요약 입력 "같은 날 접수")
+    private static String receiptNo() {
+        return "20460309" + String.format("%06d", Math.floorMod(UUID.randomUUID().getLeastSignificantBits(), 1_000_000L));
     }
 
     // ───────── 보조 ─────────

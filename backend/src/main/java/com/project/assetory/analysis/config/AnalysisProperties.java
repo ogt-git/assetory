@@ -38,7 +38,7 @@ public record AnalysisProperties(@NotNull @Valid MarketMove marketMove, @Positiv
      * @param enabled   스케줄러 등록 여부 — 기본값은 일일 배치 설정(assetory.sync.batch.enabled)을 따른다
      * @param cron      실행 주기 (Asia/Seoul)
      * @param window    created_at 기준 재시도 창
-     * @param maxPerRun 1회 실행에서 다시 수집할 최대 건수 — |변동률| 큰 순
+     * @param maxPerRun 1회 실행의 단계별 최대 건수 — 수집(PENDING)과 요약(COLLECTING · 재시도 FAILED)을 각각 따로 센다(작업 7), |변동률| 큰 순
      */
     public record Retry(boolean enabled, @NotBlank String cron, @NotNull Duration window, @Positive int maxPerRun) {
     }

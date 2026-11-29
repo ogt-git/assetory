@@ -153,6 +153,7 @@ assetory:
       # 요약 입력 공시 최대 건수 (작업 3, D5) — 당일 공시를 먼저 채우고 남는 자리에 전날 공시, 출력은 날짜순
       max-disclosures: ${ASSETORY_ANALYSIS_SUMMARY_MAX_DISCLOSURES:10}
     # PENDING 분석 재시도 (Q-6, ANL-7) — 생성 후 window 안, |변동률| 큰 순 · 1회 max-per-run건을 기존 근거 수집 경로로 다시 수집
+    # 같은 실행에서 요약 단계(작업 7, AI-5)도 돈다 — 대상 COLLECTING · 재시도 FAILED, max-per-run은 수집 · 요약 단계마다 따로 센다
     # 수집 재시도의 상한은 시간 창이다(기본 24시간 ÷ 30분 = 최대 48회). 창이 지난 PENDING은 실행 첫 단계에서 FAILED로 종결한다(작업 2 — NO_EVIDENCE가 아님)
     # 켜짐 기본값은 일일 배치 설정을 따른다(잠정 종가 보정과 같은 방식) — 재시도만 끄려면 ASSETORY_ANALYSIS_RETRY_ENABLED=false
     retry:
