@@ -2,6 +2,7 @@ package com.project.assetory.fake;
 
 import com.project.assetory.analysis.repository.StockEventAnalysisRepository;
 import com.project.assetory.analysis.service.EvidenceCollectService;
+import com.project.assetory.analysis.summary.CauseSummaryService;
 import com.project.assetory.asset.repository.AssetRepository;
 import com.project.assetory.asset.repository.DepositDetailRepository;
 import com.project.assetory.asset.repository.HoldingRepository;
@@ -12,6 +13,7 @@ import com.project.assetory.e2e.FakeDartServer;
 import com.project.assetory.e2e.FakeEcosServer;
 import com.project.assetory.e2e.FakeKisServer;
 import com.project.assetory.e2e.FakeNaverNewsServer;
+import com.project.assetory.e2e.FakeOpenAiServer;
 import com.project.assetory.market.repository.StockPriceRepository;
 import com.project.assetory.market.service.MacroIndicatorCollectService;
 import com.project.assetory.snapshot.service.SnapshotSaveService;
@@ -38,12 +40,16 @@ public class FakeSeedConfig {
                                   FakeEcosServer ecosServer, FakeDartServer dartServer, FakeNaverNewsServer naverServer,
                                   MacroIndicatorCollectService macroIndicatorCollectService,
                                   EvidenceCollectService evidenceCollectService,
-                                  StockEventAnalysisRepository analysisRepository) {
+                                  StockEventAnalysisRepository analysisRepository,
+                                  CauseSummaryService causeSummaryService, FakeOpenAiServer openAiServer) {
         // 근거 · 지수 데모(B5) — 빈이 아니라 시드 안에서만 쓰는 객체
         DemoEvidenceSeeder evidenceSeeder = new DemoEvidenceSeeder(kisServer, ecosServer, dartServer, naverServer,
                 macroIndicatorCollectService, evidenceCollectService, analysisRepository);
+        // 요약 데모(작업 9, FAKE-3 최소) — 실제 요약 서비스 + 가짜 OpenAI(FakeOpenAiConfig)
+        DemoSummarySeeder summarySeeder = new DemoSummarySeeder(causeSummaryService, openAiServer, analysisRepository);
         return new DemoDataSeeder(clock, kisServer, codefApiClient, passwordEncoder, userRepository,
                 institutionRepository, connectedAccountRepository, assetRepository, depositDetailRepository,
-                holdingRepository, stockPriceRepository, snapshotSaveService, stockChangeDetectionService, tx, evidenceSeeder);
+                holdingRepository, stockPriceRepository, snapshotSaveService, stockChangeDetectionService, tx, evidenceSeeder,
+                summarySeeder);
     }
 }

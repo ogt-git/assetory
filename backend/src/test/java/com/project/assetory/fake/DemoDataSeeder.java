@@ -81,6 +81,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final StockChangeDetectionService stockChangeDetectionService;
     private final TransactionTemplate tx;
     private final DemoEvidenceSeeder evidenceSeeder;
+    private final DemoSummarySeeder summarySeeder;
 
     public DemoDataSeeder(Clock clock, FakeKisServer kisServer, FakeCodefApiClient codefApiClient,
                           PasswordEncoder passwordEncoder, UserRepository userRepository,
@@ -88,8 +89,9 @@ public class DemoDataSeeder implements ApplicationRunner {
                           AssetRepository assetRepository, DepositDetailRepository depositDetailRepository,
                           HoldingRepository holdingRepository, StockPriceRepository stockPriceRepository,
                           SnapshotSaveService snapshotSaveService, StockChangeDetectionService stockChangeDetectionService,
-                          TransactionTemplate tx, DemoEvidenceSeeder evidenceSeeder) {
+                          TransactionTemplate tx, DemoEvidenceSeeder evidenceSeeder, DemoSummarySeeder summarySeeder) {
         this.evidenceSeeder = evidenceSeeder;
+        this.summarySeeder = summarySeeder;
         this.clock = clock;
         this.kisServer = kisServer;
         this.codefApiClient = codefApiClient;
@@ -134,10 +136,12 @@ public class DemoDataSeeder implements ApplicationRunner {
         int events = seedEvents(demo1UserId, scenario);
         // B5 근거 — 감지가 만든 분석 행에 실제 EvidenceCollectService가 가짜 DART · 네이버로 수집
         List<String> evidence = evidenceSeeder.seedEvidence(scenario);
+        // 요약 데모(작업 9, FAKE-3 최소) — 수집이 끝나 COLLECTING인 분석에 실제 CauseSummaryService가 가짜 OpenAI로 요약
+        List<String> summaries = summarySeeder.seed(scenario);
 
-        log.info("[FakeSeed] 데모 데이터 준비 완료 — 계정 {}개, 기록 {}건, 급등락 이벤트 {}건, 지수 · 지표 {}행, 근거 {}, 기간 {} ~ {}, {}ms. "
+        log.info("[FakeSeed] 데모 데이터 준비 완료 — 계정 {}개, 기록 {}건, 급등락 이벤트 {}건, 지수 · 지표 {}행, 근거 {}, 요약 {}, 기간 {} ~ {}, {}ms. "
                         + "로그인: demo1~demo{}@assetory.test",
-                DemoUser.values().length, snapshots, events, indicators, evidence, scenario.calendar().get(0),
+                DemoUser.values().length, snapshots, events, indicators, evidence, summaries, scenario.calendar().get(0),
                 scenario.calendar().get(scenario.calendar().size() - 1), (System.nanoTime() - started) / 1_000_000,
                 DemoUser.values().length);
     }
