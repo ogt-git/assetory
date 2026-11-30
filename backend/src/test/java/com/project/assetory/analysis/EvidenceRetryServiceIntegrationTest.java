@@ -43,6 +43,9 @@ import com.project.assetory.analysis.service.EvidenceCollectService;
 import com.project.assetory.analysis.service.DailyAnalysisService;
 import com.project.assetory.analysis.service.EvidenceRetryService;
 import com.project.assetory.notification.service.NotificationCreateService;
+import com.project.assetory.ops.config.OpsAlertProperties;
+import com.project.assetory.ops.service.OpsAlertSender;
+import com.project.assetory.ops.service.OpsAlertService;
 import com.project.assetory.global.crypto.HashUtil;
 import com.project.assetory.market.kis.KisApiClient;
 import com.project.assetory.support.IntegrationTestSupport;
@@ -593,6 +596,90 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
     }
 
     @Autowired DailyAnalysisService dailyAnalysisService;
+
+    // ───────── 작업 14 Phase 5 — 운영 알림 연결 (전송은 기록용 가짜, 억제 상태는 테스트마다 새로) ─────────
+
+    /** 테스트 전용 — 보낸 운영 알림 문구를 모은다 */
+    static final class RecordingOpsSender implements OpsAlertSender {
+        final List<String> sent = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        @Override
+        public boolean isEnabled() {
+            return true;
+        }
+
+        @Override
+        public boolean send(String content) {
+            sent.add(content);
+            return true;
+        }
+    }
+
+    private RecordingOpsSender opsSender = new RecordingOpsSender();
+    private OpsAlertService ops = newOps();
+
+    private OpsAlertService newOps() {
+        opsSender = new RecordingOpsSender();
+        return new OpsAlertService(opsSender, new OpsAlertProperties(
+                new OpsAlertProperties.Discord("", Duration.ofSeconds(1), Duration.ofSeconds(1)), Duration.ofHours(1), 3), clock());
+    }
+
+    @BeforeEach
+    void resetOps() {
+        ops = newOps();
+    }
+
+    @Test
+    @DisplayName("13. 운영 알림 — 재시도 실행이 재시도하지 않는 요약 오류(401)로 멈추면 1건(오류 유형만, 종목 · 사용자 없음)")
+    void ops_retryStopped() {
+        StockEventAnalysis first = collecting("-9.0", NOW.minusHours(2));
+        OPENAI.fail(first.getStockName(), FakeOpenAiServer.Mode.UNAUTHORIZED);
+
+        connected(analysisProperties).run();
+
+        assertThat(opsSender.sent).hasSize(1);
+        assertThat(opsSender.sent.get(0)).startsWith("[Assetory 운영] 요약 실행 중단 — 재시도 실행 — errorType=AUTH")
+                .doesNotContain(first.getTicker()).doesNotContain(first.getStockName()).doesNotContain(OPENAI_KEY);
+    }
+
+    @Test
+    @DisplayName("13-b. 운영 알림 — 공시 수집기가 재시도 실행 3회 연속 실패하면 외부 API 장애 1건(2회까지는 0건), 4회째는 억제")
+    void ops_consecutiveDartFailures() {
+        pending("6.5", NOW.minusHours(1));
+        disclosure.behavior = t -> {
+            throw new EvidenceCollectException(SourceType.DISCLOSURE, "테스트 — 외부 오류");
+        };
+        EvidenceRetryService service = connected(analysisProperties);
+
+        service.run();
+        service.run();
+        assertThat(opsSender.sent).isEmpty();
+        service.run();
+        service.run();
+
+        assertThat(opsSender.sent).hasSize(1);
+        assertThat(opsSender.sent.get(0)).startsWith("[Assetory 운영] 외부 API 장애 — DART 수집 오류 3회 실행 연속");
+    }
+
+    @Test
+    @DisplayName("13-c. 운영 알림 — LLM 전역 예산이 소진돼 요약을 건너뛰면 1건(재시도 실행 · BAT-1 모두)")
+    void ops_budgetExhausted() {
+        collecting("7.0", NOW.minusHours(1));
+        redis.opsForValue().set("ai:budget:global:20460310", "999999");
+
+        connected(analysisProperties).run();
+
+        assertThat(opsSender.sent).containsExactly(
+                "[Assetory 운영] LLM 전역 예산 소진 — 재시도 실행 — 요약 건너뜀 1건 (2046-03-10 12:00 KST)");
+
+        ops = newOps();
+        livePending(EVENT_DATE, "-8.0");
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+        daily(analysisProperties).run(EVENT_DATE);
+
+        assertThat(opsSender.sent).hasSize(1);
+        assertThat(opsSender.sent.get(0)).startsWith("[Assetory 운영] LLM 전역 예산 소진 — 일일 배치 그날 분석 — 요약 건너뜀");
+    }
     @Autowired NotificationCreateService notificationCreateService;
 
     private DailyAnalysisService daily(AnalysisProperties properties) {
@@ -600,7 +687,7 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
     }
 
     private DailyAnalysisService daily(AnalysisProperties properties, CauseSummaryService summary) {
-        return new DailyAnalysisService(analysisRepository, evidenceCollectService, properties, meterRegistry, summary);
+        return new DailyAnalysisService(analysisRepository, evidenceCollectService, properties, meterRegistry, summary, ops);
     }
 
     /** 테스트 전용 그날 PENDING 분석 + 실시간 이벤트 1건 — 배치가 방금 만든 것처럼 created_at = 지금, 종목명은 가짜 OpenAI 매칭용으로 매번 새로 */
@@ -620,7 +707,7 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
 
     private EvidenceRetryService connected(AnalysisProperties properties, CauseSummaryService summary) {
         return new EvidenceRetryService(analysisRepository, evidenceCollectService, properties, meterRegistry, clock, tx, summary,
-                notificationCreateService);
+                notificationCreateService, ops);
     }
 
     private CauseSummaryService summaryService(AnalysisProperties properties) {

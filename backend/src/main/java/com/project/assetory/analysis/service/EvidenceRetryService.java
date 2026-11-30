@@ -2,12 +2,15 @@ package com.project.assetory.analysis.service;
 
 import com.project.assetory.analysis.config.AnalysisProperties;
 import com.project.assetory.analysis.domain.AnalysisStatus;
+import com.project.assetory.analysis.domain.SourceType;
 import com.project.assetory.analysis.domain.StockEventAnalysis;
 import com.project.assetory.analysis.repository.StockEventAnalysisRepository;
 import com.project.assetory.analysis.service.EvidenceCollectResult.Outcome;
 import com.project.assetory.analysis.summary.CauseSummaryResult;
 import com.project.assetory.analysis.summary.CauseSummaryService;
 import com.project.assetory.notification.service.NotificationCreateService;
+import com.project.assetory.ops.service.OpsAlertService;
+import com.project.assetory.ops.service.OpsAlertType;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
@@ -41,6 +44,7 @@ import java.util.Map;
  *   모든 분석에 똑같이 반복되는 설정 문제라 한도만 쓴다). 남은 대상은 그대로 두고 다음 실행에서 다시 본다
  * - ⑤ 알림 생성(작업 14): 요약이 멈춘 실행이어도 돈다 — 상한(감지 + 60분)이 지난 이벤트는 분석이 안 끝나도 알려야 한다.
  *   NotificationCreateService.run(지금) — 일일 배치 BAT-1 직후와 같은 메서드. 예외는 잡고 실행 결과에 null로 남긴다
+ * - 운영 알림(작업 14 Phase 5, 개발자 디스코드): 요약 중단 · 전역 예산 소진 · 소스(DART · 네이버)별 수집 결과(연속 실패 판정). 실패해도 실행은 계속
  */
 @Slf4j
 @Service
@@ -56,12 +60,14 @@ public class EvidenceRetryService {
     private final TransactionTemplate transactionTemplate;
     private final CauseSummaryService causeSummaryService;
     private final NotificationCreateService notificationCreateService;
+    private final OpsAlertService opsAlertService;
 
     public EvidenceRetryService(StockEventAnalysisRepository analysisRepository, EvidenceCollectService evidenceCollectService,
                                 AnalysisProperties analysisProperties, MeterRegistry meterRegistry, Clock clock,
                                 TransactionTemplate transactionTemplate, CauseSummaryService causeSummaryService,
-                                NotificationCreateService notificationCreateService) {
+                                NotificationCreateService notificationCreateService, OpsAlertService opsAlertService) {
         this.notificationCreateService = notificationCreateService;
+        this.opsAlertService = opsAlertService;
         this.analysisRepository = analysisRepository;
         this.evidenceCollectService = evidenceCollectService;
         this.causeSummaryService = causeSummaryService;
@@ -85,9 +91,11 @@ public class EvidenceRetryService {
         int stillPending = 0;
         int skippedLocked = 0;
         int failed = 0;
+        SourceRuns sourceRuns = new SourceRuns();
         for (StockEventAnalysis target : targets) {
             try {
                 EvidenceCollectResult result = evidenceCollectService.collect(target.getId());
+                sourceRuns.add(result);
                 if (result.outcome() == Outcome.SKIPPED_LOCKED) {
                     skippedLocked++;
                 } else if (result.status() == AnalysisStatus.PENDING) {
@@ -102,6 +110,7 @@ public class EvidenceRetryService {
             }
         }
         Summary summary = summarize(since);
+        alertOps(sourceRuns, summary);
         NotificationCreateService.Result notifications = notifyReady(now);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         Timer.builder("batch.step.duration").tag("step", METRIC_STEP).register(meterRegistry).record(elapsed);
@@ -123,7 +132,42 @@ public class EvidenceRetryService {
         }
     }
 
-    private record Summary(int targets, Map<CauseSummaryResult.Outcome, Integer> outcomes, int exceptions, boolean stopped) {
+    private record Summary(int targets, Map<CauseSummaryResult.Outcome, Integer> outcomes, int exceptions, boolean stopped,
+                           String stopErrorType) {
+    }
+
+    /** 이번 실행의 소스별 수집 결과 — 성공이 한 번이라도 있으면 성공, 실패만 있으면 실패, 부르지 않았으면 판정 없음 */
+    private static final class SourceRuns {
+        // 소스마다 [성공 있음, 실패 있음]
+        private final Map<SourceType, boolean[]> seen = new EnumMap<>(SourceType.class);
+
+        void add(EvidenceCollectResult result) {
+            if (result == null || result.runs() == null) return;
+            for (EvidenceCollectResult.CollectorRun run : result.runs()) {
+                boolean[] flags = seen.computeIfAbsent(run.sourceType(), t -> new boolean[2]);
+                flags[run.success() ? 0 : 1] = true;
+            }
+        }
+
+        Boolean failedOnly(SourceType type) {
+            boolean[] flags = seen.get(type);
+            if (flags == null) return null;
+            return !flags[0] && flags[1];
+        }
+    }
+
+    // 운영 알림 — 외부 API(DART · 네이버) 연속 실패 판정 · 요약 중단 · 전역 예산 소진. OpsAlertService는 예외를 던지지 않는다
+    private void alertOps(SourceRuns sourceRuns, Summary summary) {
+        opsAlertService.recordSourceRun("DART", sourceRuns.failedOnly(SourceType.DISCLOSURE));
+        opsAlertService.recordSourceRun("NAVER_NEWS", sourceRuns.failedOnly(SourceType.NEWS));
+        if (summary.stopped()) {
+            opsAlertService.alert(OpsAlertType.RETRY_STOPPED,
+                    "재시도 실행 — errorType=" + summary.stopErrorType() + ", 남은 요약 대상은 다음 실행에서");
+        }
+        int budget = summary.outcomes().getOrDefault(CauseSummaryResult.Outcome.SKIPPED_BUDGET, 0);
+        if (budget > 0) {
+            opsAlertService.alert(OpsAlertType.LLM_BUDGET_EXHAUSTED, "재시도 실행 — 요약 건너뜀 " + budget + "건");
+        }
     }
 
     // ④ 요약 — 1건 예외는 잡고 다음으로, 재시도하지 않는 호출 오류면 그 건 뒤에서 멈춘다(D4)
@@ -133,12 +177,14 @@ public class EvidenceRetryService {
         Map<CauseSummaryResult.Outcome, Integer> outcomes = new EnumMap<>(CauseSummaryResult.Outcome.class);
         int exceptions = 0;
         boolean stopped = false;
+        String stopErrorType = null;
         for (StockEventAnalysis target : targets) {
             try {
                 CauseSummaryResult result = causeSummaryService.summarize(target.getId());
                 outcomes.merge(result.outcome(), 1, Integer::sum);
                 if (result.stopsRun()) {
                     stopped = true;
+                    stopErrorType = String.valueOf(result.errorType());
                     log.error("[EvidenceRetry] 재시도하지 않는 요약 호출 오류 — 이번 실행의 요약을 멈춘다 errorType={} analysisId={}",
                             result.errorType(), target.getId());
                     break;
@@ -149,7 +195,7 @@ public class EvidenceRetryService {
                         target.getTicker(), target.getEventDate(), e.getClass().getSimpleName());
             }
         }
-        return new Summary(targets.size(), Collections.unmodifiableMap(outcomes), exceptions, stopped);
+        return new Summary(targets.size(), Collections.unmodifiableMap(outcomes), exceptions, stopped, stopErrorType);
     }
 
     /**

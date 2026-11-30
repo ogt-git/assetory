@@ -170,6 +170,17 @@ assetory:
     list-max: ${ASSETORY_NOTIFICATION_LIST_MAX:100}
     # 놓친 이벤트(D8) — 읽지 않은 개별 알림 중 최근 기록 날짜 N개 안의 이벤트
     missed-record-days: ${ASSETORY_NOTIFICATION_MISSED_RECORD_DAYS:2}
+  # 개발자 운영 알림 (작업 14 Phase 5, 05 §3.4) — 디스코드 웹훅. 사용자 채널이 아니다. URL이 비면 꺼진다(로컬 · 테스트 기본)
+  # 지점: 일일 배치 중단 · 외부 API 장애(시세 수집 중단 · CODEF 전부 실패 · 같은 소스 연속 실패) · 재시도 실행 요약 중단 · LLM 전역 예산 소진
+  ops:
+    discord:
+      webhook-url: ${ASSETORY_OPS_DISCORD_WEBHOOK_URL:}
+      connect-timeout: ${ASSETORY_OPS_DISCORD_CONNECT_TIMEOUT:3s}
+      read-timeout: ${ASSETORY_OPS_DISCORD_READ_TIMEOUT:5s}
+    # 같은 종류는 이 시간 안에 1번만(메모리 — 재기동하면 초기화)
+    suppress: ${ASSETORY_OPS_SUPPRESS:1h}
+    # 같은 소스(DART · 네이버) 수집 오류가 재시도 실행 N회 연속이면 외부 API 장애로 보낸다
+    consecutive-failures: ${ASSETORY_OPS_CONSECUTIVE_FAILURES:3}
   # LLM (FR-AI-01 — 원인 요약 · 목표 코멘트 · 월간 총평) — OpenAI Chat Completions를 RestClient로 직접 호출 (Q-5)
   # 키 · 모델은 환경변수로만. 비어 있어도 기동되고 호출 시 요청 없이 CONFIG_MISSING. 호출 안에서는 재시도하지 않는다
   ai:

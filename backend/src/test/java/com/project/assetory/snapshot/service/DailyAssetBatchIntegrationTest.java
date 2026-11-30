@@ -36,6 +36,9 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -237,6 +240,43 @@ class DailyAssetBatchIntegrationTest extends IntegrationTestSupport {
         assertThat(snapshot(user.userId())).isNull();
         assertThat(stockPriceRepository.count()).isZero();
         assertThat(runCount("aborted") - before).isEqualTo(1.0);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): 거래일 판정 불가 중단 → BATCH_FAILED 판정(컨텍스트는 웹훅 미설정이라 꺼짐 로그만)")
+    void ops_unknownAbortAlerts(CapturedOutput output) throws Exception {
+        linkedUser(ConnectedAccountStatus.ACTIVE);
+        doThrow(new KisApiException(KisErrorType.NETWORK_ERROR, null)).when(kis).getDailyPrices(anyString());
+
+        batchService.run();
+
+        assertThat(output.getOut()).contains("[OpsAlert] 꺼짐(웹훅 미설정) — 보내지 않음 type=BATCH_FAILED");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): CODEF 수집 대상 계좌가 전부 실패 → EXTERNAL_API_DOWN(CODEF) 판정, 배치 결과는 그대로")
+    void ops_codefAllFailedAlerts(CapturedOutput output) throws Exception {
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefFailure());
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.accountResults()).containsEntry(com.project.assetory.snapshot.domain.SnapshotInput.AccountStatus.FAILED, 1);
+        assertThat(output.getOut()).contains("type=EXTERNAL_API_DOWN key=EXTERNAL_API_DOWN:CODEF");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): 평소 실행(CODEF 성공)에는 외부 API 장애 판정이 없다")
+    void ops_normalRunNoAlert(CapturedOutput output) throws Exception {
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        batchService.run();
+
+        assertThat(output.getOut()).doesNotContain("type=EXTERNAL_API_DOWN").doesNotContain("type=BATCH_FAILED");
     }
 
     // ---------- 장 마감 지연일 (수능일) ----------

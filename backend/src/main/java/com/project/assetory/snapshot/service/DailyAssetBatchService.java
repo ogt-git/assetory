@@ -27,6 +27,8 @@ import com.project.assetory.market.service.StockPriceCollectResult.TickerStatus;
 import com.project.assetory.market.service.StockPriceCollectService;
 import com.project.assetory.market.service.TradingDayService;
 import com.project.assetory.notification.service.NotificationCreateService;
+import com.project.assetory.ops.service.OpsAlertService;
+import com.project.assetory.ops.service.OpsAlertType;
 import com.project.assetory.snapshot.domain.AssetSnapshot;
 import com.project.assetory.snapshot.domain.SnapshotInput;
 import com.project.assetory.snapshot.domain.SnapshotInput.Account;
@@ -84,6 +86,7 @@ public class DailyAssetBatchService {
     private final MacroIndicatorCollectService macroIndicatorCollectService;
     private final DailyAnalysisService dailyAnalysisService;
     private final NotificationCreateService notificationCreateService;
+    private final OpsAlertService opsAlertService;
 
     public DailyAssetBatchService(TradingDayService tradingDayService, StockSyncService stockSyncService,
                                   StockPriceCollectService stockPriceCollectService, SnapshotSaveService snapshotSaveService,
@@ -94,7 +97,9 @@ public class DailyAssetBatchService {
                                   StockChangeDetectionService stockChangeDetectionService,
                                   MacroIndicatorCollectService macroIndicatorCollectService,
                                   DailyAnalysisService dailyAnalysisService,
-                                  NotificationCreateService notificationCreateService) {
+                                  NotificationCreateService notificationCreateService,
+                                  OpsAlertService opsAlertService) {
+        this.opsAlertService = opsAlertService;
         this.tradingDayService = tradingDayService;
         this.stockSyncService = stockSyncService;
         this.stockPriceCollectService = stockPriceCollectService;
@@ -161,6 +166,7 @@ public class DailyAssetBatchService {
                 log.error("[DailyBatch] 장 마감 가드 전 실행 — 이번 실행 전체 중단 (cron 설정 확인 필요) date={} time={} guard={}",
                         snapshotDate, batchTime.toLocalTime(), marketProperties.closeGuardTime(snapshotDate));
                 countRun("aborted");
+                opsAlertService.alert(OpsAlertType.BATCH_FAILED, "장 마감 가드 전 실행 — 실행 중단(cron 설정 확인)");
             }
             return emptySummary(TradingDayStatus.UNKNOWN);
         }
@@ -175,6 +181,7 @@ public class DailyAssetBatchService {
         if (tradingDay == TradingDayStatus.UNKNOWN) {
             log.error("[DailyBatch] 거래일 판정 불가 — 이번 실행 전체 중단 (휴장으로 처리하지 않음) date={}", snapshotDate);
             countRun("aborted");
+            opsAlertService.alert(OpsAlertType.BATCH_FAILED, "거래일 판정 불가 — 실행 중단(그날 기록 없음)");
             return emptySummary(tradingDay);
         }
 
@@ -192,6 +199,7 @@ public class DailyAssetBatchService {
         // 3. 보유 종목 시세 — CODEF 수집 뒤라 이번에 새로 생긴 보유 종목도 포함된다
         StockPriceCollectResult prices = stockPriceCollectService.collect(snapshotDate);
         LocalDateTime collectedAt = LocalDateTime.now(clock);
+        alertExternalOutage(collected, prices);
 
         // 3b. 지수 · 지표 (B4, FR-MK-02 · 05 §11.2) — 시세 다음, 평가 · 판정 전.
         // 사용자 자산이 아니라 자산 기록 판정(COMPLETE · PARTIAL · FAILED)과 무관하다(5-C). 서비스는 트랜잭션 밖에서 돌고
@@ -390,6 +398,20 @@ public class DailyAssetBatchService {
     private Optional<BigDecimal> findPreviousClose(String ticker, LocalDate snapshotDate) {
         return stockPriceRepository.findFirstByTickerAndTradeDateBeforeOrderByTradeDateDesc(ticker, snapshotDate)
                 .map(StockPrice::getClosePrice);
+    }
+
+    // 운영 알림(작업 14 Phase 5) — 외부 API 장애: 시세 수집 중단(연속 실패로 남은 호출을 멈춤), CODEF 수집 대상 계좌 전부 실패(인증 제외 계좌는 대상 아님)
+    private void alertExternalOutage(List<CollectedAccount> collected, StockPriceCollectResult prices) {
+        if (prices.aborted()) {
+            opsAlertService.alert(OpsAlertType.EXTERNAL_API_DOWN, "KIS",
+                    "시세 수집 중단(연속 실패) — 실패 종목 " + prices.count(TickerStatus.FAILED) + "건");
+        }
+        List<CollectedAccount> attempted = collected.stream().filter(a -> a.status() != AccountStatus.EXCLUDED_AUTH).toList();
+        boolean allFailed = !attempted.isEmpty() && attempted.stream()
+                .allMatch(a -> a.status() == AccountStatus.FAILED || a.status() == AccountStatus.LOCK_FAILED);
+        if (allFailed) {
+            opsAlertService.alert(OpsAlertType.EXTERNAL_API_DOWN, "CODEF", "CODEF 수집 대상 계좌 전부 실패 — " + attempted.size() + "건");
+        }
     }
 
     // batch.run — 실행 결과 (completed / holiday / aborted / deferred). 05 §12 반영 필요

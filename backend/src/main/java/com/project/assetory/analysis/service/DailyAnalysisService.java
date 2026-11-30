@@ -8,6 +8,8 @@ import com.project.assetory.analysis.repository.StockEventAnalysisRepository;
 import com.project.assetory.analysis.service.EvidenceCollectResult.Outcome;
 import com.project.assetory.analysis.summary.CauseSummaryResult;
 import com.project.assetory.analysis.summary.CauseSummaryService;
+import com.project.assetory.ops.service.OpsAlertService;
+import com.project.assetory.ops.service.OpsAlertType;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
@@ -31,6 +33,7 @@ import java.util.Map;
  *   1건 예외는 잡고 다음으로, 재시도하지 않는 호출 오류(stopsRun)면 그 건 뒤에서 멈춘다(재시도 실행 D4와 같은 규칙)
  * - 트랜잭션을 열지 않는다(분석별 트랜잭션은 수집 · 요약 서비스 경계). 로그는 건수 · analysisId · 종목 · 날짜 · 예외 클래스 이름만
  * - 상한 max-per-run은 재시도 설정(assetory.analysis.retry.max-per-run)을 같이 쓴다 — 배치 소요 시간 상한(NFR-PF-04)
+ * - 운영 알림(Phase 5): 요약 중단 · 전역 예산 소진만. 외부 API 연속 실패 판정은 재시도 실행이 한다(실행 횟수 기준)
  */
 @Slf4j
 @Service
@@ -43,10 +46,12 @@ public class DailyAnalysisService {
     private final AnalysisProperties analysisProperties;
     private final MeterRegistry meterRegistry;
     private final CauseSummaryService causeSummaryService;
+    private final OpsAlertService opsAlertService;
 
     public DailyAnalysisService(StockEventAnalysisRepository analysisRepository, EvidenceCollectService evidenceCollectService,
                                 AnalysisProperties analysisProperties, MeterRegistry meterRegistry,
-                                CauseSummaryService causeSummaryService) {
+                                CauseSummaryService causeSummaryService, OpsAlertService opsAlertService) {
+        this.opsAlertService = opsAlertService;
         this.analysisRepository = analysisRepository;
         this.evidenceCollectService = evidenceCollectService;
         this.analysisProperties = analysisProperties;
@@ -89,6 +94,8 @@ public class DailyAnalysisService {
                 outcomes.merge(result.outcome(), 1, Integer::sum);
                 if (result.stopsRun()) {
                     stopped = true;
+                    opsAlertService.alert(OpsAlertType.RETRY_STOPPED,
+                            "일일 배치 그날 분석 — errorType=" + result.errorType() + ", 남은 요약 대상은 재시도 실행에서");
                     log.error("[DailyAnalysis] 재시도하지 않는 요약 호출 오류 — 이번 실행의 요약을 멈춘다 errorType={} analysisId={}",
                             result.errorType(), target.getId());
                     break;
@@ -100,6 +107,10 @@ public class DailyAnalysisService {
             }
         }
 
+        int budget = outcomes.getOrDefault(CauseSummaryResult.Outcome.SKIPPED_BUDGET, 0);
+        if (budget > 0) {
+            opsAlertService.alert(OpsAlertType.LLM_BUDGET_EXHAUSTED, "일일 배치 그날 분석 — 요약 건너뜀 " + budget + "건");
+        }
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         Timer.builder("batch.step.duration").tag("step", METRIC_STEP).register(meterRegistry).record(elapsed);
         Result result = new Result(targets.size(), completed, stillPending, skippedLocked, failed, summaryTargets.size(),
