@@ -96,20 +96,15 @@ public class DemoEvidenceSeeder {
             naverServer.article(a.query(), a.title(), a.originallink(), a.link(), a.description(), a.pubDate());
         }
         List<String> summaries = new ArrayList<>();
-        // 급락일에는 두 종목(035720 공시 · 069500 시장 동반 — Q-2)이 있어 날짜 키 맵이 아니라 목록으로 둔다
-        for (Map.Entry<LocalDate, String> event : List.of(
-                Map.entry(scenario.surgeDate(), DemoScenario.SURGE_TICKER),
-                Map.entry(scenario.plungeDate(), DemoScenario.PLUNGE_TICKER),
-                Map.entry(scenario.plungeDate(), DemoScenario.MARKET_MOVE_TICKER),
-                Map.entry(scenario.newsOnlyDate(), DemoScenario.NEWS_ONLY_TICKER),
-                Map.entry(scenario.recentSurgeDate(), DemoScenario.RECENT_SURGE_TICKER))) {
-            StockEventAnalysis analysis = analysisRepository.findByTickerAndEventDate(event.getValue(), event.getKey()).orElse(null);
+        // 대상 목록은 DemoScenario.evidenceTargets() 한 곳에 둔다(DemoScenarioTest 1-d가 고정) — 같은 날 두 종목이 있어 목록이다
+        for (DemoScenario.EvidenceTarget event : scenario.evidenceTargets()) {
+            StockEventAnalysis analysis = analysisRepository.findByTickerAndEventDate(event.ticker(), event.date()).orElse(null);
             if (analysis == null) {
-                log.warn("[FakeSeed] 근거 수집 대상 분석 없음 ticker={} date={} — 감지 시드를 확인", event.getValue(), event.getKey());
+                log.warn("[FakeSeed] 근거 수집 대상 분석 없음 ticker={} date={} — 감지 시드를 확인", event.ticker(), event.date());
                 continue;
             }
             EvidenceCollectResult result = evidenceCollectService.collect(analysis.getId());
-            summaries.add(event.getValue() + "@" + event.getKey() + "=" + result.status() + "(" + result.savedCount() + ")");
+            summaries.add(event.ticker() + "@" + event.date() + "=" + result.status() + "(" + result.savedCount() + ")");
         }
         return summaries;
     }
