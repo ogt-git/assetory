@@ -64,6 +64,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | 45 | 035720 전 거래일 대비 −8% | COMPLETE |
 | 20 | 증권 계좌 수집 실패 | PARTIAL |
 | 5 | 005930 전 거래일 대비 +6.1% (B5 추가) | COMPLETE |
+| 0 (마지막 기록일) | 035720 전 거래일 대비 −6.3% · 069500 −5.4% (작업 13 — 변화 카드) | COMPLETE |
 
 ### demo1 이벤트별 근거 · 지수 (B5)
 
@@ -74,6 +75,7 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 | 200 | 005930 +7% | 없음 | 없음 | 거의 평탄(+0.1%) | **NO_EVIDENCE** · NOT_FOUND — 근거 0건 "찾지 못함"(FR-CA-07), 개별 움직임 |
 | 45 | 035720 −8% | 2건(B · I) | 없음 — 기사를 등록하지 않는다(보관 기간 20일이 지난 날짜). 수집 기록 건수도 공시 2건뿐이라 화면은 "보관 기간 지남"이 아니라 "보도 없음"으로 나온다 | 같은 방향으로 크게(KOSPI −4.5% · KOSDAQ −4%) | **FAILED**(요약 실패, 시도 1) · RELATED_FOUND — 공시만, 요약 시드가 500 실패로 만든다 |
 | 45 | 069500(ETF) −5.5% | 수집 대상 아님 | 수집 대상 아님 | KOSPI −4.5% | **NO_EVIDENCE · MARKET_MOVE** — 초과 변동 −1.0%p, 시장 동반(Q-1 · Q-2) |
+| 0 | 035720 −6.3% · 069500(ETF) −5.4% | 없음(035720) · 수집 대상 아님(069500) | 없음 | 평소 변동(±0.8% 안) | **NO_EVIDENCE · NOT_FOUND** 2건 — 대시보드 변화 카드의 하락 이벤트 2장(작업 13) |
 | 5 | 005930 +6.1% | 2건(B · I) | 기사 5건 등록 → **4건 저장** | 거의 평탄(+0.1%) | **ANALYZED** · RELATED_FOUND — 공시 + "같은 날 보도" + 요약 문장 |
 
 - 5평일 전 기사 5건: 장중(10:30) · **장 마감 후(16:10, FR-CA-08 구분)** · 제목에 종목명이 없는 업종 기사(남는다) · 같은 원문 URL 재전송(10:35) · 전날 기사. 같은 원문 URL 2건은 중복 제거로 1건만 남는다 — 실측(2026-11-30)에서는 10:35 재전송본이 남고 10:30 기사가 빠졌다. 저장 4건 = 재전송 · 업종 · 장 마감 후 · 전날
@@ -127,6 +129,16 @@ Get-NetTCPConnection -LocalPort 8080 -State Listen | Select-Object -ExpandProper
 - **가격은 가짜다.** 종목코드 · 이름만 실제 값이고, 시세는 고정 시드로 만든 값이라 실제 가격과 관계없다.
 - 계좌번호 · connectedId · 키는 모두 더미 값이다.
 - demo2는 인증 만료 계좌라 수동 새로고침 대상이 아니다(`CONNECTION_NOT_FOUND`, 기존 규칙).
+
+### 대시보드 오늘의 변화 카드 시연 (작업 13)
+
+마지막 기록일(0평일 전)에 demo1 보유 종목 035720 · 069500이 함께 내린다(감지 시드 · 근거 수집 대상 — `DemoScenario.detectionDates()` · `evidenceTargets()`). 남은 보유 종목 005930은 평소 변동이라 **"가장 선방한 종목"** 후보다(부호는 기동일마다 달라질 수 있다 — 2026-11-30 기동 실측 +₩12,090).
+
+| 계정 | 대시보드 ① | 볼 것 |
+|---|---|---|
+| demo1 | "MM/DD 기준" + 하락 카드 2장(035720 · 069500, 근거 0건) + 선방 카드(005930) | 하락 카드 → S-04(근거 0건 템플릿), 선방 카드 → S-02 그 날짜 |
+| demo3 | 이벤트 없음(감지는 demo1에만 돈다, 기록 1일이라 전일 대비도 없음) | 대체 카드 또는 빈 상태. 마지막 날 035720 하락으로 총자산은 이전보다 작다 |
+| demo2 | 최근 2일 PARTIAL → 기준일은 그 전 COMPLETE 날 | 이벤트 없음 → 대체 카드 또는 빈 상태 |
 
 ### 직접 등록한 자산(수기 예금 · 적금 · 현금) 시연 절차 (작업 12)
 
@@ -185,7 +197,7 @@ fake 코드와 설정은 **테스트 소스에만** 있다. `./gradlew bootJar` 
 | `FakeEvidenceConfig` | 가짜 DART · 네이버 · ECOS 서버 + base-url 교체 (B5) |
 | `FakeOpenAiConfig` | 가짜 OpenAI 서버 + base-url 교체, 기동 시 base-url · 키 검사 (FAKE-1) |
 | `FakeSeedConfig` · `DemoDataSeeder` | 기동 직후 데모 데이터 시드. 기록은 실제 `SnapshotSaveService`로 날짜 오름차순 저장. 순서 = 시세 → 지수 · 지표 → 기록 → 급등락 감지 → 근거 → 요약 |
-| `DemoEvidenceSeeder` | 지수 · 지표 · 근거 데모 — 가짜 서버 등록 후 실제 `MacroIndicatorCollectService` · `EvidenceCollectService` 실행 (B5, 빈 아님) |
+| `DemoEvidenceSeeder` | 지수 · 지표 · 근거 데모 — 가짜 서버 등록 후 실제 `MacroIndicatorCollectService` · `EvidenceCollectService` 실행 (B5, 빈 아님). 수집 대상 목록은 `DemoScenario.evidenceTargets()` |
 | `DemoSummarySeeder` | 요약 데모 — 가짜 OpenAI 시나리오 등록 후 실제 `CauseSummaryService` 실행, 근거 다음 순서 (작업 9, 빈 아님, `DemoSummarySeederIntegrationTest`) |
 | `DemoScenario` | 날짜 · 시세 · 수량 · 수집 결과 · 지수 · 지표 · 공시 · 기사를 만드는 순수 계산(`DemoScenarioTest`로 고정) |
 | `backend/src/test/resources/application-fake.yml` | 더미 키(한투 · CODEF · DART · 네이버 · ECOS), 쿠키 Secure false, Swagger 켬, 일일 배치 · 뉴스 삭제 · 근거 재수집 끔 |
