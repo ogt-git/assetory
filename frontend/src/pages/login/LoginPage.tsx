@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
+  Link,
   Navigate,
   useLocation,
   useNavigate,
@@ -7,6 +8,7 @@ import {
 } from 'react-router-dom'
 import { paths } from '@/app/paths'
 import { login } from '@/features/auth/api'
+import { FORGOT_PASSWORD, GO_SIGNUP } from '@/features/auth/copy'
 import { useAuthStore } from '@/features/auth/authStore'
 import { errorMessage } from '@/features/auth/session'
 
@@ -112,7 +114,14 @@ export default function LoginPage() {
           {submitting ? '로그인 중…' : '로그인'}
         </button>
       </form>
-      {/* 회원가입 · 비밀번호 재설정 링크는 해당 화면을 추가할 때(작업 11 Phase 3) 연결한다 — 지금은 이동할 화면이 없어 두지 않는다 */}
+      <div className="flex justify-between text-sm">
+        <Link to={paths.signup()} className="underline">
+          {GO_SIGNUP}
+        </Link>
+        <Link to={paths.passwordReset()} className="underline">
+          {FORGOT_PASSWORD}
+        </Link>
+      </div>
     </main>
   )
 }
