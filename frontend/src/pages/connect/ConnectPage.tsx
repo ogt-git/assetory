@@ -15,6 +15,7 @@ import {
   useInvalidateConnections,
 } from '@/features/connect/queries'
 import StockRefreshPanel from '@/features/connect/StockRefreshPanel'
+import ManualAssetSection from '@/features/manualAsset/ManualAssetSection'
 
 /**
  * S-10 계좌 연동 (03 S-10) — 연동 목록 · 증권 수동 새로고침 · 연결(새로 · 다시) · 수기 등록 안내.
@@ -90,6 +91,9 @@ export default function ConnectPage() {
       />
 
       <p className="text-flat text-xs">{MANUAL_ASSET_NOTE}</p>
+
+      {/* 수기 자산(FR-AS-07, 작업 12) — 연동과 독립된 영역. 기존 연결 · 해지 · 새로고침에 영향을 주지 않는다 */}
+      <ManualAssetSection />
     </div>
   )
 }

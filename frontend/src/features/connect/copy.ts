@@ -108,7 +108,7 @@ export const CREDENTIAL_NOTE =
 
 /** 수기 등록 안내 (D2) — 예적금 · 입출금 · 현금은 연동하지 않는다 */
 export const MANUAL_ASSET_NOTE =
-  '예적금 · 입출금 · 현금은 연동하지 않고 직접 등록해요(자산 직접 등록 화면 준비 중).'
+  '예적금 · 입출금 · 현금은 연동하지 않고 아래 "직접 등록한 자산"에서 등록해요.'
 
 /** 조회 오류 */
 export const LOAD_FAILED = '불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
