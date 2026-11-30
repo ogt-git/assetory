@@ -96,6 +96,17 @@ public class Notification extends BaseTimeEntity {
         return n;
     }
 
+    /** 읽음 처리 — 이미 읽었으면 처음 읽은 시각을 유지한다(멱등) */
+    public void markRead(LocalDateTime now) {
+        if (readAt == null) {
+            readAt = now;
+        }
+    }
+
+    public boolean isRead() {
+        return readAt != null;
+    }
+
     private static Notification base(User user, String title, String body, NotificationActionType actionType, String actionUrl) {
         Notification n = new Notification();
         n.user = user;

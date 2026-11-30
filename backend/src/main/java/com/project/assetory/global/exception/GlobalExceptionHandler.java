@@ -15,6 +15,7 @@ import com.project.assetory.detection.exception.DetectionRuleNotFoundException;
 import com.project.assetory.detection.exception.DetectionSettingInvalidException;
 import com.project.assetory.market.exception.KisApiException;
 import com.project.assetory.analysis.exception.StockEventNotFoundException;
+import com.project.assetory.notification.exception.NotificationNotFoundException;
 import com.project.assetory.snapshot.exception.SnapshotNotFoundException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
@@ -106,6 +107,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<?>> handleStockEventNotFound(StockEventNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiResponse.error(ErrorCode.STOCK_EVENT_NOT_FOUND.getMessage(), ErrorCode.STOCK_EVENT_NOT_FOUND.name()));
+    }
+
+    // 알림 없음 (작업 14) — 없는 알림 · 남의 알림 모두 같은 응답(존재 여부를 알리지 않는다)
+    @ExceptionHandler(NotificationNotFoundException.class)
+    public ResponseEntity<ApiResponse<?>> handleNotificationNotFound(NotificationNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error(ErrorCode.NOTIFICATION_NOT_FOUND.getMessage(), ErrorCode.NOTIFICATION_NOT_FOUND.name()));
     }
 
     // 감지 규칙 없음 (없는 ruleCode · 비활성 규칙 모두 같은 응답)
