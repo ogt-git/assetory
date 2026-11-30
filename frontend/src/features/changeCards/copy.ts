@@ -16,6 +16,10 @@ export const MY_AMOUNT = '내 평가금액'
 export const BACKFILLED_NO_AMOUNT = '연동 전 이벤트'
 /** 상세 조회 전 · 판정 전(PENDING 등) */
 export const EVIDENCE_PENDING = '근거 확인 중'
+/** 놓친 이벤트(작업 14) — 기준일 전 이벤트에 날짜를 붙인다 */
+export function missedLabel(shortDate: string): string {
+  return `${shortDate} 놓친 변화`
+}
 
 /** 선방 카드 (D6) — 부호에 따라 다르게 */
 export const BEST_LABEL = {

@@ -9,6 +9,7 @@ import HoldingList from '@/features/asset/HoldingList'
 import NoRecordsNotice from '@/features/asset/NoRecordsNotice'
 import { useAssetChanges } from '@/features/asset/queries'
 import { signOutSession } from '@/features/auth/session'
+import UnreadBadge from '@/features/notification/UnreadBadge'
 
 /**
  * S-01 대시보드 (03 §2). 영역 순서는 03 표 그대로 — 아직 만들지 않은 영역은 화면에 그리지 않고 자리만 남긴다.
@@ -32,6 +33,14 @@ export default function DashboardPage() {
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold">대시보드</h1>
         <div className="flex gap-2">
+          {/* S-08 진입 — 읽지 않은 알림 개수(작업 14). 하단 탭과 같은 조회(요청 1회) */}
+          <Link
+            to={paths.notifications()}
+            className="flex items-center rounded border px-3 py-1 text-sm"
+          >
+            알림
+            <UnreadBadge className="ml-1" />
+          </Link>
           {/* S-10 진입 — 03 §1 프로필 메뉴가 생기기 전 임시 동선(알림 설정 작업 때 프로필 메뉴로 옮긴다) */}
           <Link
             to={paths.connect()}

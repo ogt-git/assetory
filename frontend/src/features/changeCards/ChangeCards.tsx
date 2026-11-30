@@ -16,9 +16,14 @@ import {
   SECTION_TITLE,
   baseDateLabel,
   maturityLabel,
+  missedLabel,
 } from '@/features/changeCards/copy'
 import type { ChangeCard } from '@/features/changeCards/select'
-import { useChangeCards } from '@/features/changeCards/useChangeCards'
+import {
+  detailKey,
+  useChangeCards,
+} from '@/features/changeCards/useChangeCards'
+import { useMarkRead } from '@/features/notification/queries'
 import { cn } from '@/shared/lib/cn'
 import {
   formatRate,
@@ -38,7 +43,8 @@ const CARD = 'flex flex-col gap-1 rounded border p-3 text-sm'
 
 /**
  * S-01 ① 오늘의 변화 카드 (03 §2, FR-UI-01) — 최대 3장, 항상 "MM/DD 기준"(최근 COMPLETE 기록일)을 함께 보여준다.
- * 이벤트 → S-04, 선방 종목 → S-02 그 날짜(S-05 없음), 만기 → S-10 직접 등록한 자산
+ * 이벤트 → S-04, 선방 종목 → S-02 그 날짜(S-05 없음), 만기 → S-10 직접 등록한 자산.
+ * 놓친 이벤트(작업 14, UC-04 7a1)는 날짜를 붙여 함께 보여주고, 안 읽은 알림이 있는 이벤트 카드를 누르면 읽음 처리한다(읽으면 놓친 카드에서 빠진다)
  */
 export default function ChangeCards() {
   const { asOfDate, cards, loading, details } = useChangeCards()
@@ -80,7 +86,9 @@ function cardKey(card: ChangeCard): string {
   switch (card.kind) {
     case 'EVENT':
     case 'BEST':
-      return `${card.kind}-${card.ticker}`
+      return card.kind === 'EVENT'
+        ? `EVENT-${card.ticker}-${card.eventDate}`
+        : `BEST-${card.ticker}`
     case 'MATURITY':
       return `MATURITY-${card.id}`
     case 'EMPTY':
@@ -97,14 +105,27 @@ function CardItem({
   asOfDate: string
   details: Map<string, StockEventDetailResponse>
 }) {
+  const markRead = useMarkRead()
   switch (card.kind) {
     case 'EVENT': {
-      const status = details.get(card.ticker)?.analysis.evidenceStatus ?? null
+      const status =
+        details.get(detailKey(card.ticker, card.eventDate))?.analysis
+          .evidenceStatus ?? null
+      const notificationId = card.notificationId
       return (
         <Link
-          to={paths.analysis(card.ticker, asOfDate)}
+          to={paths.analysis(card.ticker, card.eventDate)}
+          onClick={() => {
+            // 이동을 막지 않는다 — 실패하면 다음 진입 때 다시 놓친 카드로 보인다
+            if (notificationId !== null) markRead.mutate(notificationId)
+          }}
           className={cn(CARD, 'hover:bg-neutral-50')}
         >
+          {card.missed && (
+            <span className="text-flat text-xs tabular-nums">
+              {missedLabel(formatShortDate(card.eventDate, asOfDate))}
+            </span>
+          )}
           <span className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium break-all">{card.stockName}</span>
             <span className={cn('tabular-nums', toneClass(card.direction))}>
