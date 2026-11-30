@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -82,6 +83,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final TransactionTemplate tx;
     private final DemoEvidenceSeeder evidenceSeeder;
     private final DemoSummarySeeder summarySeeder;
+    private final DemoNotificationSeeder notificationSeeder;
 
     public DemoDataSeeder(Clock clock, FakeKisServer kisServer, FakeCodefApiClient codefApiClient,
                           PasswordEncoder passwordEncoder, UserRepository userRepository,
@@ -89,7 +91,9 @@ public class DemoDataSeeder implements ApplicationRunner {
                           AssetRepository assetRepository, DepositDetailRepository depositDetailRepository,
                           HoldingRepository holdingRepository, StockPriceRepository stockPriceRepository,
                           SnapshotSaveService snapshotSaveService, StockChangeDetectionService stockChangeDetectionService,
-                          TransactionTemplate tx, DemoEvidenceSeeder evidenceSeeder, DemoSummarySeeder summarySeeder) {
+                          TransactionTemplate tx, DemoEvidenceSeeder evidenceSeeder, DemoSummarySeeder summarySeeder,
+                          DemoNotificationSeeder notificationSeeder) {
+        this.notificationSeeder = notificationSeeder;
         this.evidenceSeeder = evidenceSeeder;
         this.summarySeeder = summarySeeder;
         this.clock = clock;
@@ -121,11 +125,17 @@ public class DemoDataSeeder implements ApplicationRunner {
         int indicators = evidenceSeeder.seedIndicators(scenario);
         int snapshots = 0;
         Long demo1UserId = null;
+        Long demo3UserId = null;
+        List<Long> userIds = new ArrayList<>();
         for (DemoUser user : DemoUser.values()) {
             UserPlan plan = scenario.plan(user);
             Seeded seeded = seedUser(plan, scenario);
+            userIds.add(seeded.userId());
             if (user == DemoUser.DEMO1) {
                 demo1UserId = seeded.userId();
+            }
+            if (user == DemoUser.DEMO3) {
+                demo3UserId = seeded.userId();
             }
             for (Day day : plan.days()) {
                 if (snapshotSaveService.save(seeded.userId(), day.toInput(seeded.accountAssetId(), seeded.manualAssetIds())).isPresent()) {
@@ -133,15 +143,17 @@ public class DemoDataSeeder implements ApplicationRunner {
                 }
             }
         }
-        int events = seedEvents(demo1UserId, scenario);
+        int events = seedEvents(demo1UserId, demo3UserId, scenario);
         // B5 근거 — 감지가 만든 분석 행에 실제 EvidenceCollectService가 가짜 DART · 네이버로 수집
         List<String> evidence = evidenceSeeder.seedEvidence(scenario);
         // 요약 데모(작업 9, FAKE-3 최소) — 수집이 끝나 COLLECTING인 분석에 실제 CauseSummaryService가 가짜 OpenAI로 요약
         List<String> summaries = summarySeeder.seed(scenario);
+        // 알림 데모(작업 14) — 요약까지 끝난 뒤 실제 알림 생성 서비스. 마지막 기록일 알림만 안 읽음으로 남긴다
+        String notifications = notificationSeeder.seed(scenario, userIds, LocalDateTime.now(clock));
 
-        log.info("[FakeSeed] 데모 데이터 준비 완료 — 계정 {}개, 기록 {}건, 급등락 이벤트 {}건, 지수 · 지표 {}행, 근거 {}, 요약 {}, 기간 {} ~ {}, {}ms. "
+        log.info("[FakeSeed] 데모 데이터 준비 완료 — 계정 {}개, 기록 {}건, 급등락 이벤트 {}건, 지수 · 지표 {}행, 근거 {}, 요약 {}, 알림 {}, 기간 {} ~ {}, {}ms. "
                         + "로그인: demo1~demo{}@assetory.test",
-                DemoUser.values().length, snapshots, events, indicators, evidence, summaries, scenario.calendar().get(0),
+                DemoUser.values().length, snapshots, events, indicators, evidence, summaries, notifications, scenario.calendar().get(0),
                 scenario.calendar().get(scenario.calendar().size() - 1), (System.nanoTime() - started) / 1_000_000,
                 DemoUser.values().length);
     }
@@ -153,11 +165,14 @@ public class DemoDataSeeder implements ApplicationRunner {
      * 분석(PENDING) · 사용자 이벤트 · 감지 기록 · has_event가 생긴다. 다른 날은 평소 변동(±4% 이내)이라 감지할 것이 없어 돌리지 않는다.
      * 기록을 모두 넣은 뒤라 그날 COMPLETE 기록 · 시세 · 보유 종목이 있다 (DemoScenarioTest.surgeAndPlunge가 전제를 고정)
      */
-    private int seedEvents(Long demo1UserId, DemoScenario scenario) {
+    private int seedEvents(Long demo1UserId, Long demo3UserId, DemoScenario scenario) {
         int created = 0;
         for (LocalDate date : scenario.detectionDates()) {
             created += stockChangeDetectionService.detect(demo1UserId, date, date.atTime(16, 0));
         }
+        // demo3(연동 직후, 기록 1일 = 마지막 기록일)도 그날 보유 035720 하락을 감지한다(작업 14 — 알림 1건 시연). 분석은 demo1과 공유
+        LocalDate latest = scenario.latestDropDate();
+        created += stockChangeDetectionService.detect(demo3UserId, latest, latest.atTime(16, 0));
         return created;
     }
 

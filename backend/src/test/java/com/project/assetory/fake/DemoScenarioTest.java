@@ -331,6 +331,21 @@ class DemoScenarioTest {
         }
 
         @Test
+        @DisplayName("1-e. 알림 시연(작업 14): demo3의 유일한 기록일 = 마지막 기록일 · COMPLETE, 035720을 보유해 그날 감지 대상(알림 1건). "
+                + "마지막 기록일 알림만 안 읽음으로 남기므로 이 날짜가 달력 마지막 날이어야 한다")
+        void demo3LatestDropNotification() {
+            UserPlan demo3 = SCENARIO.plan(DemoUser.DEMO3);
+            LocalDate date = SCENARIO.latestDropDate();
+
+            assertThat(demo3.days()).extracting(Day::date).containsExactly(date);
+            Day day = demo3.days().get(0);
+            assertThat(status(day)).contains(SnapshotStatus.COMPLETE);
+            assertThat(quantity(day, "035720")).isPositive();
+            assertThat(quantity(day, "069500")).isNull();
+            assertThat(rate(closes("035720"), date)).isLessThanOrEqualTo(new BigDecimal("-5"));
+        }
+
+        @Test
         @DisplayName("1-d. 근거 수집 대상 = 감지가 만든 demo1 분석 전부 — 마지막 기록일 035720 · 069500 포함(빠지면 분석이 PENDING으로 남는다)")
         void evidenceTargets() {
             assertThat(SCENARIO.evidenceTargets()).containsExactly(
