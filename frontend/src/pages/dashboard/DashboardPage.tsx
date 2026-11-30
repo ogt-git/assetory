@@ -4,6 +4,7 @@ import { paths } from '@/app/paths'
 import AssetComposition from '@/features/asset/AssetComposition'
 import AssetSummary from '@/features/asset/AssetSummary'
 import AssetTrendChart from '@/features/asset/AssetTrendChart'
+import ChangeCards from '@/features/changeCards/ChangeCards'
 import HoldingList from '@/features/asset/HoldingList'
 import NoRecordsNotice from '@/features/asset/NoRecordsNotice'
 import { useAssetChanges } from '@/features/asset/queries'
@@ -53,7 +54,7 @@ export default function DashboardPage() {
         <NoRecordsNotice />
       ) : (
         <>
-          {/* ① 오늘의 변화 카드 — 종목 급등락 원인 분석(S-04) 기능에서 추가 */}
+          <ChangeCards />
           <AssetSummary />
           <AssetTrendChart />
           {/* ④ 목표 진척 게이지 — 투자 목표(S-06) 기능에서 추가 */}

@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { fetchStockEventDetail } from '@/features/analysis/api'
 
 /*
@@ -25,12 +25,17 @@ function isClientError(error: unknown): boolean {
   return status != null && status >= 400 && status < 500
 }
 
-export function useStockEventDetail(ticker: string, date: string) {
-  return useQuery({
+/** 상세 조회 쿼리 설정 — S-04 화면과 대시보드 변화 카드가 같은 키 · 설정을 써서 캐시를 공유한다 */
+export function stockEventDetailOptions(ticker: string, date: string) {
+  return queryOptions({
     queryKey: analysisQueryKeys.detail(ticker, date),
     queryFn: () => fetchStockEventDetail(ticker, date),
     staleTime: STALE_TIME,
     retry: (failureCount, error) =>
       !isClientError(error) && failureCount < MAX_RETRIES,
   })
+}
+
+export function useStockEventDetail(ticker: string, date: string) {
+  return useQuery(stockEventDetailOptions(ticker, date))
 }
