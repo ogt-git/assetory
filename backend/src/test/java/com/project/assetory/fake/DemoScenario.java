@@ -61,6 +61,11 @@ public final class DemoScenario {
      * 남은 보유 종목(005930, 평소 변동)이 "가장 선방한 종목" 카드. 그날 공시 · 기사는 등록하지 않아 근거 수집 결과는 NO_EVIDENCE
      */
     public static final List<String> LATEST_DROP_TICKERS = List.of("035720", "069500");
+    /**
+     * 작업 14 — 놓친 이벤트 시연(마지막 기록일 바로 전 기록일 = 1평일 전): demo1 보유 069500(ETF) +5.2%. ETF라 공시 · 기사 수집 대상이 아니어서
+     * 근거 수집 결과는 NO_EVIDENCE(결정적). 알림 시드가 이 날 알림을 안 읽음으로 남겨 대시보드에 "놓친 변화" 카드가 보인다
+     */
+    public static final String MISSED_UP_TICKER = "069500";
 
     private static final long SEED = 20261030L;
 
@@ -76,6 +81,7 @@ public final class DemoScenario {
     private static final int NEWS_ONLY_OFFSET = 10;
     private static final int BACKFILL_ONLY_OFFSET = 15;
     private static final int LATEST_DROP_OFFSET = 0;
+    private static final int MISSED_UP_OFFSET = 1;
 
     private static final BigDecimal SURGE_RATE = new BigDecimal("0.07");
     private static final BigDecimal PLUNGE_RATE = new BigDecimal("-0.08");
@@ -85,6 +91,7 @@ public final class DemoScenario {
     private static final BigDecimal BACKFILL_ONLY_RATE = new BigDecimal("0.055");
     private static final Map<String, BigDecimal> LATEST_DROP_RATE = Map.of("035720", new BigDecimal("-0.063"),
             "069500", new BigDecimal("-0.054"));
+    private static final BigDecimal MISSED_UP_RATE = new BigDecimal("0.052");
     // 평소 하루 변동 상한 — 급등락(±5%)은 위 이벤트 날에만 생긴다
     private static final double NORMAL_LIMIT = 0.04;
     private static final double NORMAL_SIGMA = 0.012;
@@ -259,9 +266,14 @@ public final class DemoScenario {
         return dateAt(LATEST_DROP_OFFSET);
     }
 
-    /** 급등락 감지(A6)를 돌릴 날 — 200 · 45 · 10 · 5 · 0평일 전. 근거 수집도 이 날들의 분석에 돌린다 */
+    /** 작업 14 — 놓친 이벤트 시연일(1평일 전 = 마지막 기록일 바로 전 기록일) */
+    public LocalDate missedEventDate() {
+        return dateAt(MISSED_UP_OFFSET);
+    }
+
+    /** 급등락 감지(A6)를 돌릴 날 — 200 · 45 · 10 · 5 · 1 · 0평일 전. 근거 수집도 이 날들의 분석에 돌린다 */
     public List<LocalDate> detectionDates() {
-        return List.of(surgeDate(), plungeDate(), newsOnlyDate(), recentSurgeDate(), latestDropDate());
+        return List.of(surgeDate(), plungeDate(), newsOnlyDate(), recentSurgeDate(), missedEventDate(), latestDropDate());
     }
 
     /** 근거 수집을 돌릴 (날짜, 종목) — 감지가 만든 demo1 분석 전부. 빠지면 그 분석은 PENDING으로 남는다 */
@@ -274,7 +286,8 @@ public final class DemoScenario {
                 new EvidenceTarget(plungeDate(), PLUNGE_TICKER),
                 new EvidenceTarget(plungeDate(), MARKET_MOVE_TICKER),
                 new EvidenceTarget(newsOnlyDate(), NEWS_ONLY_TICKER),
-                new EvidenceTarget(recentSurgeDate(), RECENT_SURGE_TICKER)));
+                new EvidenceTarget(recentSurgeDate(), RECENT_SURGE_TICKER),
+                new EvidenceTarget(missedEventDate(), MISSED_UP_TICKER)));
         for (String ticker : LATEST_DROP_TICKERS) {
             targets.add(new EvidenceTarget(latestDropDate(), ticker));
         }
@@ -511,6 +524,9 @@ public final class DemoScenario {
         if (offset == BACKFILL_ONLY_OFFSET && ticker.equals(BACKFILL_ONLY_TICKER)) {
             return BACKFILL_ONLY_RATE;
         }
+        if (offset == MISSED_UP_OFFSET && ticker.equals(MISSED_UP_TICKER)) {
+            return MISSED_UP_RATE;
+        }
         if (offset == LATEST_DROP_OFFSET && LATEST_DROP_RATE.containsKey(ticker)) {
             return LATEST_DROP_RATE.get(ticker);
         }
@@ -646,7 +662,8 @@ public final class DemoScenario {
     static {
         Set<Integer> offsets = new HashSet<>(PRICE_FAIL_OFFSETS.keySet());
         for (int offset : List.of(SURGE_OFFSET, PLUNGE_OFFSET, BUY_OFFSET, SALE_OFFSET, ACCOUNT_FAIL_OFFSET, ALL_FAIL_OFFSET,
-                RECENT_SURGE_OFFSET, NEWS_ONLY_OFFSET, BACKFILL_ONLY_OFFSET, LATEST_DROP_OFFSET, BASE_RATE_CUT_1, BASE_RATE_CUT_2)) {
+                RECENT_SURGE_OFFSET, NEWS_ONLY_OFFSET, BACKFILL_ONLY_OFFSET, LATEST_DROP_OFFSET, MISSED_UP_OFFSET, BASE_RATE_CUT_1,
+                BASE_RATE_CUT_2)) {
             if (!offsets.add(offset)) {
                 throw new IllegalStateException("데모 이벤트 날짜가 겹친다: " + offset);
             }
