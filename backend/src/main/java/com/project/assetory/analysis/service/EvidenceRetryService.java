@@ -7,6 +7,7 @@ import com.project.assetory.analysis.repository.StockEventAnalysisRepository;
 import com.project.assetory.analysis.service.EvidenceCollectResult.Outcome;
 import com.project.assetory.analysis.summary.CauseSummaryResult;
 import com.project.assetory.analysis.summary.CauseSummaryService;
+import com.project.assetory.notification.service.NotificationCreateService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,8 @@ import java.util.Map;
  *   ③에서 방금 COLLECTING이 된 분석도 같은 실행에서 요약된다. 분석마다 CauseSummaryService.summarize — 1건 예외는 잡고 다음으로.
  *   재시도하지 않는 호출 오류(AUTH · BAD_REQUEST · QUOTA_EXCEEDED · CONFIG_MISSING)가 나오면 그 건을 기록한 뒤 이번 실행의 요약을 멈춘다(D4 —
  *   모든 분석에 똑같이 반복되는 설정 문제라 한도만 쓴다). 남은 대상은 그대로 두고 다음 실행에서 다시 본다
+ * - ⑤ 알림 생성(작업 14): 요약이 멈춘 실행이어도 돈다 — 상한(감지 + 60분)이 지난 이벤트는 분석이 안 끝나도 알려야 한다.
+ *   NotificationCreateService.run(지금) — 일일 배치 BAT-1 직후와 같은 메서드. 예외는 잡고 실행 결과에 null로 남긴다
  */
 @Slf4j
 @Service
@@ -52,10 +55,13 @@ public class EvidenceRetryService {
     private final Clock clock;
     private final TransactionTemplate transactionTemplate;
     private final CauseSummaryService causeSummaryService;
+    private final NotificationCreateService notificationCreateService;
 
     public EvidenceRetryService(StockEventAnalysisRepository analysisRepository, EvidenceCollectService evidenceCollectService,
                                 AnalysisProperties analysisProperties, MeterRegistry meterRegistry, Clock clock,
-                                TransactionTemplate transactionTemplate, CauseSummaryService causeSummaryService) {
+                                TransactionTemplate transactionTemplate, CauseSummaryService causeSummaryService,
+                                NotificationCreateService notificationCreateService) {
+        this.notificationCreateService = notificationCreateService;
         this.analysisRepository = analysisRepository;
         this.evidenceCollectService = evidenceCollectService;
         this.causeSummaryService = causeSummaryService;
@@ -96,14 +102,25 @@ public class EvidenceRetryService {
             }
         }
         Summary summary = summarize(since);
+        NotificationCreateService.Result notifications = notifyReady(now);
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         Timer.builder("batch.step.duration").tag("step", METRIC_STEP).register(meterRegistry).record(elapsed);
         log.info("[EvidenceRetry] 재시도 완료 만료={} 요약대기만료={} 대상={} 완료={} 여전히PENDING={} 건너뜀(락)={} 예외={} "
-                        + "요약대상={} 요약결과={} 요약예외={} 요약중단={} since={} elapsedMs={}", expired, summaryExpired, targets.size(),
+                        + "요약대상={} 요약결과={} 요약예외={} 요약중단={} 알림={} since={} elapsedMs={}", expired, summaryExpired, targets.size(),
                 completed, stillPending, skippedLocked, failed, summary.targets(), summary.outcomes(), summary.exceptions(),
-                summary.stopped(), since, elapsed.toMillis());
+                summary.stopped(), notifications == null ? "실패" : notifications.created() + "건", since, elapsed.toMillis());
         return new Result(expired, targets.size(), completed, stillPending, skippedLocked, failed, summaryExpired, summary.targets(),
-                summary.outcomes(), summary.exceptions(), summary.stopped());
+                summary.outcomes(), summary.exceptions(), summary.stopped(), notifications);
+    }
+
+    // ⑤ 알림 생성 — 실패해도 ① ~ ④ 결과는 그대로, 다음 실행에서 다시 판정한다
+    private NotificationCreateService.Result notifyReady(LocalDateTime now) {
+        try {
+            return notificationCreateService.run(now);
+        } catch (RuntimeException e) {
+            log.error("[EvidenceRetry] 알림 생성 단계 실패 — 다음 실행에서 다시 판정 error={}", e.getClass().getSimpleName());
+            return null;
+        }
     }
 
     private record Summary(int targets, Map<CauseSummaryResult.Outcome, Integer> outcomes, int exceptions, boolean stopped) {
@@ -144,10 +161,11 @@ public class EvidenceRetryService {
      * @param summaryOutcomes   요약 결과별 건수 — 멈춘 뒤의 대상은 세지 않는다
      * @param summaryExceptions 요약 중 예외로 넘어간 수
      * @param summaryStopped    재시도하지 않는 호출 오류로 요약을 멈췄는지(D4)
+     * @param notifications     ⑤ 알림 생성 결과 — 단계 예외면 null
      */
     public record Result(int expired, int targets, int completed, int stillPending, int skippedLocked, int failed,
                          int summaryExpired, int summaryTargets, Map<CauseSummaryResult.Outcome, Integer> summaryOutcomes,
-                         int summaryExceptions, boolean summaryStopped) {
+                         int summaryExceptions, boolean summaryStopped, NotificationCreateService.Result notifications) {
 
         public int summaryCount(CauseSummaryResult.Outcome outcome) {
             return summaryOutcomes.getOrDefault(outcome, 0);

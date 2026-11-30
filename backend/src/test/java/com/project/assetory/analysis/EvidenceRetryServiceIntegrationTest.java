@@ -42,6 +42,7 @@ import com.project.assetory.analysis.repository.UserMarketEventRepository;
 import com.project.assetory.analysis.service.EvidenceCollectService;
 import com.project.assetory.analysis.service.DailyAnalysisService;
 import com.project.assetory.analysis.service.EvidenceRetryService;
+import com.project.assetory.notification.service.NotificationCreateService;
 import com.project.assetory.global.crypto.HashUtil;
 import com.project.assetory.market.kis.KisApiClient;
 import com.project.assetory.support.IntegrationTestSupport;
@@ -67,6 +68,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -569,7 +571,29 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
         assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
     }
 
+    @Test
+    @DisplayName("12. 재시도 ⑤ 알림 생성(작업 14) — 같은 실행에서 요약까지 끝난 이벤트에 개별 알림 1건, 결과 · 이벤트 notify_status에 반영")
+    void retryStep5_createsNotification() {
+        StockEventAnalysis analysis = pending("-7.5", NOW.minusHours(1));
+        UserMarketEvent event = liveEvent(analysis);
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+
+        EvidenceRetryService.Result result = connected(analysisProperties).run();
+
+        assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(result.notifications()).isNotNull();
+        assertThat(result.notifications().individual()).isGreaterThanOrEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT notify_status FROM user_market_events WHERE id = ?", String.class, event.getId()))
+                .isEqualTo("INDIVIDUAL");
+        Map<String, Object> row = jdbc.queryForMap("SELECT action_type, action_url, status, body FROM notifications WHERE user_id = ?",
+                event.getUser().getId());
+        assertThat(row).containsEntry("action_type", "VIEW_ANALYSIS").containsEntry("status", "SENT")
+                .containsEntry("action_url", "/analysis/" + analysis.getTicker() + "/" + EVENT_DATE)
+                .containsEntry("body", "관련 근거 확인 — 같은 시점의 공시와 원인 후보 요약을 확인해보세요");
+    }
+
     @Autowired DailyAnalysisService dailyAnalysisService;
+    @Autowired NotificationCreateService notificationCreateService;
 
     private DailyAnalysisService daily(AnalysisProperties properties) {
         return daily(properties, summaryService(properties));
@@ -595,7 +619,8 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
     }
 
     private EvidenceRetryService connected(AnalysisProperties properties, CauseSummaryService summary) {
-        return new EvidenceRetryService(analysisRepository, evidenceCollectService, properties, meterRegistry, clock, tx, summary);
+        return new EvidenceRetryService(analysisRepository, evidenceCollectService, properties, meterRegistry, clock, tx, summary,
+                notificationCreateService);
     }
 
     private CauseSummaryService summaryService(AnalysisProperties properties) {

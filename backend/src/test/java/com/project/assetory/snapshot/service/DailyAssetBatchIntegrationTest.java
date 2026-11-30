@@ -711,6 +711,24 @@ class DailyAssetBatchIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("알림(작업 14): BAT-1 뒤 같은 실행에서 알림 단계가 돈다 — 분석 PENDING · 감지 직후(상한 전)라 만들지 않고 NONE 유지(재시도 ⑤가 이어받음)")
+    void notification_runsAfterAnalysis_notReadyYet() throws Exception {
+        referenceTickerMoves();
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.notifications()).isNotNull();
+        assertThat(summary.notifications().notReady()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.notifications().errors()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select notify_status from user_market_events where user_id = ?", String.class,
+                user.userId())).isEqualTo("NONE");
+        assertThat(jdbcTemplate.queryForObject("select count(*) from notifications where user_id = ?", Integer.class,
+                user.userId())).isZero();
+    }
+
+    @Test
     @DisplayName("감지: 변동이 임계치 미만인 평소 날(기본 시세 +1.71%)은 감지 0 — 기존 배치 결과 그대로")
     void detection_normalDay_none() throws Exception {
         LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
