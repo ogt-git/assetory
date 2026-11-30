@@ -48,6 +48,12 @@ public interface StockEventAnalysisRepository extends JpaRepository<StockEventAn
     List<StockEventAnalysis> findRetryTargets(@Param("status") AnalysisStatus status, @Param("since") LocalDateTime since, Limit limit);
 
     /**
+     * 그날 분석 (작업 14 BAT-1) — 이벤트 날짜 · 상태가 같은 분석 전체. 정렬은 호출자가 AnalysisPriority.ORDER로 한다.
+     * UNIQUE (ticker, event_date)의 event_date 쪽이라 하루 행 수는 그날 감지된 종목 수만큼이다
+     */
+    List<StockEventAnalysis> findAllByEventDateAndAnalysisStatus(LocalDate eventDate, AnalysisStatus analysisStatus);
+
+    /**
      * 수집 만료 (작업 2, FR-CA-14) — 재시도 창(created_at ≥ since) 밖의 PENDING을 한 번에 FAILED로 종결한다. findRetryTargets와 같은 since를
      * 쓰면 두 조건이 정확히 나뉜다(창 안 = 재시도, 창 밖 = 만료). 요약을 시도하지 않았으므로 summary_attempts는 그대로(0) — 엔티티
      * expireCollection()과 같은 규칙. 벌크 UPDATE라 @LastModifiedDate를 거치지 않아 updated_at을 직접 넣는다. 반환 = 만료한 행 수.

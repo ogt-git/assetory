@@ -694,6 +694,23 @@ class DailyAssetBatchIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("BAT-1: 감지 뒤 같은 실행에서 그날 분석 단계가 돈다 — 요약에 결과, 키 없음(수집기 모두 실패)이라 PENDING 유지(재시도 실행이 맡음)")
+    void analysis_runsAfterDetection() throws Exception {
+        referenceTickerMoves();
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.stockEvents()).isEqualTo(1);
+        assertThat(summary.analysis()).isNotNull();
+        assertThat(summary.analysis().targets()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.analysis().failed()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select analysis_status from stock_event_analyses where ticker = ? and event_date = ?",
+                String.class, "005930", DAY)).isEqualTo("PENDING");
+    }
+
+    @Test
     @DisplayName("감지: 변동이 임계치 미만인 평소 날(기본 시세 +1.71%)은 감지 0 — 기존 배치 결과 그대로")
     void detection_normalDay_none() throws Exception {
         LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);

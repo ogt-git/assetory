@@ -40,6 +40,7 @@ import com.project.assetory.analysis.repository.EventSourceRepository;
 import com.project.assetory.analysis.repository.StockEventAnalysisRepository;
 import com.project.assetory.analysis.repository.UserMarketEventRepository;
 import com.project.assetory.analysis.service.EvidenceCollectService;
+import com.project.assetory.analysis.service.DailyAnalysisService;
 import com.project.assetory.analysis.service.EvidenceRetryService;
 import com.project.assetory.global.crypto.HashUtil;
 import com.project.assetory.market.kis.KisApiClient;
@@ -445,6 +446,147 @@ class EvidenceRetryServiceIntegrationTest extends IntegrationTestSupport {
         assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
         assertThat(result.summaryExceptions()).isZero();
         assertThat(result.summaryStopped()).isFalse();
+    }
+
+    // ───────── 작업 14 Phase 1 — BAT-1 그날 분석 단계 (DailyAnalysisService) ─────────
+
+    private static final LocalDate EARLIER_DATE = EVENT_DATE.minusDays(3);
+
+    @Test
+    @DisplayName("11. BAT-1: 그날 PENDING → 같은 실행에서 수집 · 요약까지 ANALYZED(summary_provided = true), 이전 날짜 PENDING은 건드리지 않는다")
+    void bat1_finalizesThatDayOnly() {
+        StockEventAnalysis today = livePending(EVENT_DATE, "-7.5");
+        StockEventAnalysis earlier = livePending(EARLIER_DATE, "9.0");
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+
+        DailyAnalysisService.Result result = daily(analysisProperties).run(EVENT_DATE);
+
+        assertThat(result.targets()).isEqualTo(1);
+        assertThat(result.completed()).isEqualTo(1);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
+        assertThat(reload(today).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(jdbc.queryForObject("SELECT summary_provided FROM user_market_events WHERE analysis_id = ?", Boolean.class,
+                today.getId())).isTrue();
+        assertThat(reload(earlier).getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(disclosure.calls.get()).isEqualTo(1);
+        assertThat(OPENAI.requests(earlier.getStockName())).isZero();
+        assertThat(meterRegistry.find("batch.step.duration").tag("step", "analyze").timer()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("11-b. BAT-1: 처리 순서는 AI-6 우선순위(|변동률| 큰 순), 상한 max-per-run을 넘는 건은 PENDING으로 남아 재시도 실행이 맡는다")
+    void bat1_priorityOrderAndLimit() {
+        StockEventAnalysis small = livePending(EVENT_DATE, "5.5");
+        StockEventAnalysis large = livePending(EVENT_DATE, "-9.5");
+        StockEventAnalysis middle = livePending(EVENT_DATE, "7.0");
+        List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        disclosure.behavior = t -> {
+            order.add(t.ticker());
+            return List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+        };
+
+        DailyAnalysisService.Result result = daily(withMaxPerRun(2)).run(EVENT_DATE);
+
+        assertThat(order).containsExactly(large.getTicker(), middle.getTicker());
+        assertThat(result.targets()).isEqualTo(2);
+        assertThat(reload(large).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(middle).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+        assertThat(reload(small).getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+    }
+
+    @Test
+    @DisplayName("11-c. BAT-1: 수집 1건 예외 · 요약 1건 예외는 그 건만 — 다른 건은 끝까지 처리되고 예외 건수로 센다")
+    void bat1_failureIsolated() {
+        StockEventAnalysis brokenCollect = livePending(EVENT_DATE, "-9.0");
+        StockEventAnalysis brokenSummary = livePending(EVENT_DATE, "8.0");
+        StockEventAnalysis fine = livePending(EVENT_DATE, "6.0");
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+        doThrow(new IllegalStateException("테스트 — 예상 밖 오류")).when(evidenceCollectService).collect(eq(brokenCollect.getId()));
+        CauseSummaryService summary = spy(summaryService(analysisProperties));
+        doThrow(new IllegalStateException("테스트 — 예상 밖 오류")).when(summary).summarize(eq(brokenSummary.getId()));
+
+        DailyAnalysisService.Result result = daily(analysisProperties, summary).run(EVENT_DATE);
+
+        assertThat(result.failed()).isEqualTo(1);
+        assertThat(result.completed()).isEqualTo(2);
+        assertThat(result.summaryExceptions()).isEqualTo(1);
+        assertThat(result.summaryCount(CauseSummaryResult.Outcome.SUMMARIZED)).isEqualTo(1);
+        assertThat(reload(brokenCollect).getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(reload(brokenSummary).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+        assertThat(reload(fine).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+    }
+
+    @Test
+    @DisplayName("11-d. BAT-1: 재시도하지 않는 요약 오류(401)면 그 건만 FAILED, 남은 요약은 호출하지 않고 COLLECTING으로 둔다")
+    void bat1_nonRetryableStopsSummary() {
+        StockEventAnalysis first = livePending(EVENT_DATE, "-9.0");
+        StockEventAnalysis second = livePending(EVENT_DATE, "6.0");
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+        OPENAI.fail(first.getStockName(), FakeOpenAiServer.Mode.UNAUTHORIZED);
+        OPENAI.respond(second.getStockName(), "등록 문장입니다.");
+
+        DailyAnalysisService.Result result = daily(analysisProperties).run(EVENT_DATE);
+
+        assertThat(result.summaryStopped()).isTrue();
+        assertThat(result.summaryOutcomes()).containsOnlyKeys(CauseSummaryResult.Outcome.FAILED);
+        assertThat(reload(first).getAnalysisStatus()).isEqualTo(AnalysisStatus.FAILED);
+        assertThat(reload(second).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+        assertThat(OPENAI.requests(second.getStockName())).isZero();
+    }
+
+    @Test
+    @DisplayName("11-e. BAT-1: 락 사용 중인 분석은 건너뛴다 — 상태 그대로 · 수집기 호출 없음, 다른 건은 처리")
+    void bat1_lockHeldSkipped() {
+        StockEventAnalysis locked = livePending(EVENT_DATE, "-9.0");
+        StockEventAnalysis fine = livePending(EVENT_DATE, "6.0");
+        redis.opsForValue().set("lock:analysis:" + locked.getTicker() + ":" + locked.getEventDate(), "other-owner");
+        List<String> collected = new java.util.concurrent.CopyOnWriteArrayList<>();
+        disclosure.behavior = t -> {
+            collected.add(t.ticker());
+            return List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+        };
+
+        DailyAnalysisService.Result result = daily(analysisProperties).run(EVENT_DATE);
+
+        assertThat(result.skippedLocked()).isEqualTo(1);
+        assertThat(collected).containsExactly(fine.getTicker());
+        assertThat(reload(locked).getAnalysisStatus()).isEqualTo(AnalysisStatus.PENDING);
+        assertThat(reload(fine).getAnalysisStatus()).isEqualTo(AnalysisStatus.ANALYZED);
+    }
+
+    @Test
+    @DisplayName("11-f. BAT-1: 컨텍스트 빈(키 없음) — 그날 대상이 없으면 0건, 요약은 SKIPPED_NO_KEY만 내고 COLLECTING 유지")
+    void bat1_contextBean() {
+        assertThat(dailyAnalysisService.run(EVENT_DATE.plusDays(30)).targets()).isZero();
+
+        StockEventAnalysis analysis = livePending(EVENT_DATE, "6.5");
+        disclosure.behavior = t -> List.of(evidence(SourceType.DISCLOSURE, receiptNo()));
+
+        DailyAnalysisService.Result result = dailyAnalysisService.run(EVENT_DATE);
+
+        assertThat(result.completed()).isEqualTo(1);
+        assertThat(result.summaryOutcomes().keySet()).containsOnly(CauseSummaryResult.Outcome.SKIPPED_NO_KEY);
+        assertThat(reload(analysis).getAnalysisStatus()).isEqualTo(AnalysisStatus.COLLECTING);
+    }
+
+    @Autowired DailyAnalysisService dailyAnalysisService;
+
+    private DailyAnalysisService daily(AnalysisProperties properties) {
+        return daily(properties, summaryService(properties));
+    }
+
+    private DailyAnalysisService daily(AnalysisProperties properties, CauseSummaryService summary) {
+        return new DailyAnalysisService(analysisRepository, evidenceCollectService, properties, meterRegistry, summary);
+    }
+
+    /** 테스트 전용 그날 PENDING 분석 + 실시간 이벤트 1건 — 배치가 방금 만든 것처럼 created_at = 지금, 종목명은 가짜 OpenAI 매칭용으로 매번 새로 */
+    private StockEventAnalysis livePending(LocalDate eventDate, String changeRate) {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 5).toUpperCase();
+        StockEventAnalysis saved = analysisRepository.saveAndFlush(
+                StockEventAnalysis.create("Q" + suffix, "그날분석" + suffix, eventDate, new BigDecimal(changeRate)));
+        jdbc.update("UPDATE stock_event_analyses SET created_at = ? WHERE id = ?", NOW.minusMinutes(5), saved.getId());
+        liveEvent(saved);
+        return saved;
     }
 
     // 요약 서비스만 가짜 OpenAI에 붙인 재시도 실행 — 수집 서비스 · 저장소 · Redis · 시계는 이 테스트 컨텍스트 것(D5)
