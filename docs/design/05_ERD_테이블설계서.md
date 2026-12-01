@@ -2,13 +2,46 @@
 
 **프로젝트명**: 자산 가계부 — 증권 자산 변화 기록 · 분석 플랫폼
 **DBMS**: MySQL 8.0 (InnoDB, utf8mb4) + Redis
-**버전**: v4.2 (방향성 v6.1 기준)
+**버전**: v4.3 (방향성 v6.2 기준)
 
 ---
 
 ## 1. 설계 개요
 
 ### 1.1 변경 이력
+
+**v4.3 보완 — 작업 14 알림 구현 반영 (2026-12-01, 01 §14 "사용자 알림 단계")**
+
+| 구분 | 테이블 | 내용 |
+|---|---|---|
+| 추가 | notifications | `created_at` · `updated_at` — 감사 컬럼(BaseTimeEntity), 알림 센터 조회 · 정렬 기준 (§8.4). prod는 첫 배포 전 |
+| 규칙 | notifications | 지금은 웹 안 알림만 — 만들 때 `status = SENT`, `notification_deliveries`는 쓰지 않음(웹 푸시 때). 알림 센터 조회 기간 30일(삭제 배치 없음) (§8.4) |
+| 규칙 | user_market_events | `notify_status` 사용 규칙 — 알림 생성이 NONE인 행만 조건부 UPDATE(멱등), 감지 뒤 수신을 끈 사용자는 SUPPRESSED, 소급은 NONE 그대로 (§5.3 · §11.3) |
+| 변경 | 인덱스 | `notifications (user_id, created_at)` — DESC 대신 ASC(InnoDB 역방향 읽기, user_market_events와 같은 결정) (§10) |
+| 미사용 | Redis | `notify:stock:{userId}:{yyyyMMdd}` — 개별 건수는 `user_market_events.notify_status`로 센다 (§9) |
+| 변경 | 흐름 | 일일 배치에 그날 분석(BAT-1) · 알림 생성 단계 연결, 재시도 실행에 알림 단계(⑤) 추가 (§11.2 · §11.3) |
+| 규칙 | 설정 | 개발자 운영 알림(디스코드) 설정 · 보내는 지점 (§3.4) |
+| 규칙 | 메트릭 | `batch.step.duration` step `analyze` = BAT-1, `notify` = 알림 생성 (§12) |
+
+> 테이블 수 변동 없음 (27개).
+
+**v4.3 — 11주차 원인 분석 구현 확정 반영 (2026-11-28, 01 v6.2 §2)**
+
+| 구분 | 테이블 | 내용 |
+|---|---|---|
+| 규칙 | stock_event_analyses | `market_index_code` = 근거 수집 때 한투 종목정보 시장 구분(STK→KOSPI · KSQ→KOSDAQ), 조회 실패 · 그 밖의 시장은 NULL (§5.1) |
+| 규칙 | stock_event_analyses | `analysis_status` 의미 정리 — COLLECTING = 수집 완료 · 요약 대기, SUMMARY_SKIPPED 사유 확장(공시 없음 · 소급 전용), FAILED = 요약 실패 · 수집 만료, 시장 동반 기준 2.0%p (§5.1) |
+| 규칙 | stock_event_analyses | SUMMARY_SKIPPED 사유에 "공시가 모두 장 마감 후 공개" 추가 — 요약 직전 조립 단계 판정 (2026-11-29 보완) |
+| 규칙 | stock_event_analyses | 요약 서비스 상태 규칙(작업 7, 2026-11-29 보완) — 요약 대기 만료(창 밖 COLLECTING → SUMMARY_SKIPPED), 재시도 FAILED는 한도 · 후보 0명 · 입력 없음이어도 FAILED 유지 (§5.1 · §11) |
+| 추가 | stock_event_analyses | `summary_attempts` INT D:0 — 요약 시도 횟수, 최대 3회(설정값) 후 FAILED 종결. 0 = 수집에서 멈춤, 상한 = 요약 포기. prod는 첫 배포 전이라 ALTER 불필요 (§5.1, `docs/ops/schema-changes.md`) |
+| 규칙 | event_sources | `published_at` — DART는 NULL(날짜는 접수번호 앞 8자리), 뉴스 `source_name` = 원문 host, `created_at` = 보관 기준(20일), MACRO 유형은 현재 미사용 (§5.2) |
+| 규칙 | user_market_events | `summary_provided` — 요약 생성 시 연결 이벤트 일괄 true, 이후 생성 이벤트는 생성 시 반영, 생성 시 분석을 공유 락으로 읽음 (§5.3) |
+| 규칙 | macro_indicators | BASE_RATE는 값만(변동률 NULL), 기준금리 일별 행은 늦게 올라올 수 있음 (§4.10) |
+| 추가 | 인덱스 | `user_market_events.analysis_id` — FK 인덱스(MySQL 자동 생성) (§10) |
+| 변경 | 흐름 | 공유 분석 생성 흐름(§9) · 최초 연동 소급(§11.1) · 감지 → 분석(§11.3)을 구현 흐름으로 정리 |
+| 추가 | 메트릭 | `llm.calls` result 값, `llm.output.rejected`, `batch.step.duration{step=analyze-retry}` (§12) |
+
+> 테이블 수 변동 없음 (27개).
 
 **v4.2 — 6주차 구현 확정 반영 (2026-10-27, D-02 · D-06 ~ D-19)**
 
@@ -38,7 +71,7 @@
 | 규칙 | asset_snapshots · asset_detail_snapshots · stock_prices | 다음 거래일 07:30 잠정 종가 보정 — 확정 종가로 그날 행의 금액 · 단가와 비교값을 다시 계산, 수량 · status · collected_at은 그대로 (§11.2a, 01 §14 #23, 2026-11-03) |
 | 문구 | holdings | §4.6 "0 치환 금지" — CODEF 평가액을 임시로 쓴다는 전제를 지우고 CODEF 필수 값 · 공식 기록 필수 값을 나눠 적음 (2026-10-31, 동작 변경 없음) |
 
-> 테이블 수 변동 없음 (28개).
+> 테이블 수 변동 없음 (27개).
 
 **v4.1 — 방향성 v6 (기획 피드백) 반영**
 
@@ -59,7 +92,7 @@
 | 변경 | notification_channels | `channel_type` WEB_PUSH / EMAIL |
 | 변경 | Redis | 목표 코멘트 키 이벤트 기반, 알림 큐 키는 후보 |
 
-> 테이블 수 변동 없음 (28개).
+> 테이블 수 변동 없음 (27개).
 
 **v4 — v3 대비**
 
@@ -477,6 +510,7 @@ erDiagram
 
 > UNIQUE (user_id, channel_type)
 > 개발자 운영 · 배포 알림(Discord 웹훅)은 사용자 데이터가 아니므로 테이블에 두지 않고 환경 설정으로 관리한다.
+> (구현, 2026-12-01) 설정 `assetory.ops.*` — 웹훅 URL `ASSETORY_OPS_DISCORD_WEBHOOK_URL`(비면 꺼짐), 같은 종류 억제 `suppress`(기본 1시간, 메모리 — 재기동하면 초기화, Redis 키 없음), 외부 API 장애 판정 `consecutive-failures`(기본 3회 실행 연속). 보내는 지점: 일일 배치 중단(거래일 판정 불가 · 장 마감 가드 전 실행 · 예상 밖 예외), 외부 API 장애(시세 수집 중단 · CODEF 수집 대상 계좌 전부 실패 · DART · 네이버 수집 오류 연속), 요약 중단(재시도하지 않는 LLM 오류), LLM 전역 예산 소진. 메시지는 유형 · 건수 · 단계 · 시각만(사용자 식별 정보 · 키 · 원문 없음). 배포 결과 알림은 배포 작업 때
 
 ### 3.5 push_subscriptions
 | 컬럼 | 타입 | 설명 |
@@ -687,6 +721,7 @@ other_change_amount  = day_change_amount − market_change_amount
 | source | ENUM | KIS / ECOS |
 
 > UNIQUE (indicator_code, base_date)
+> BASE_RATE는 값만 저장하고 `change_rate`는 NULL이다(금통위 결정일에만 바뀜). ECOS 기준금리 일별 행은 실행일보다 늦게 올라올 수 있어 그날 행이 있다고 가정하지 않는다. 원/달러는 일일 배치 직후(16:05)에 당일 값이 있음을 확인했다(`docs/ops/evidence-source-verification.md`)
 
 ### 4.11 monthly_reports — 월간 결산 ★ 신규
 > 한 달 자산 기록 · 이벤트 · 목표 진척을 모아 저장한다. **새 분석이 아니라 다른 테이블 결과의 스냅샷.**
@@ -738,36 +773,39 @@ other_change_amount  = day_change_amount − market_change_amount
 | ticker / stock_name | VARCHAR | |
 | event_date | DATE | |
 | change_rate | DECIMAL(8,4) | 종목 변동률 |
-| market_index_code | VARCHAR(30) | KOSPI / KOSDAQ |
+| market_index_code | VARCHAR(30) | KOSPI / KOSDAQ — 근거 수집 때 한투 종목정보 시장 구분으로 채움, 조회 실패 · 그 밖의 시장은 NULL(추측하지 않음) |
 | market_change_rate | DECIMAL(8,4) | 같은 날 지수 변동률 |
 | excess_rate | DECIMAL(8,4) | 시장 대비 초과 변동 (%p) |
 | evidence_count | INT D:0 | 수집된 근거 수 |
 | evidence_status | ENUM | RELATED_FOUND / MARKET_MOVE / NOT_FOUND — 아래 표 (v4.1: `confidence` 대체) |
 | ai_summary | TEXT NULL | LLM 요약 — 공유 |
 | analysis_status | ENUM | 아래 표 |
-| llm_prompt_tokens / llm_completion_tokens | INT NULL | 운영 지표용 |
-| analyzed_at | DATETIME NULL | |
+| llm_prompt_tokens / llm_completion_tokens | INT NULL | 운영 지표용 — 출력 검사 탈락이어도 응답을 받았으면 기록. 사용자 응답에 넣지 않음 |
+| summary_attempts | INT D:0 | 요약 시도 횟수 — LLM 응답을 받을 때마다 +1(성공 · 실패 모두). **0 = 요약을 시도하지 않음**(수집 만료 FAILED 포함 — 요약 재시도 대상 아님), **상한(`assetory.analysis.summary.max-attempts`, 기본 3) = 요약 포기**. 재시도 대상 = FAILED이면서 1 ≤ 시도 횟수 < 상한 |
+| analyzed_at | DATETIME NULL | 요약 완료(ANALYZED) 시각. 그 밖의 상태는 NULL |
 
 > UNIQUE (ticker, event_date)
 
 **analysis_status**
 | 상태 | 의미 |
 |---|---|
-| PENDING | 생성됨, 수집 전 |
-| COLLECTING | 근거 수집 중 |
-| ANALYZED | 요약 완료 |
+| PENDING | 생성됨, 수집 전(또는 공시 일시 오류로 다시 수집 대기). 생성 후 24시간 동안 30분마다 다시 수집 |
+| COLLECTING | 근거 수집 완료 · **공시가 있어 요약 대기** |
+| ANALYZED | 요약 완료 — 출력 검사 통과 |
 | NO_EVIDENCE | 근거 0건 — **정상 결과**, LLM 미호출 |
-| SUMMARY_SKIPPED | 한도 · 예산 초과로 요약 생략, 근거는 있음 |
-| FAILED | LLM 실패, 재시도 대상 |
+| SUMMARY_SKIPPED | 근거는 있지만 요약하지 않음 — 한도 · 예산 초과, **공시 없음(뉴스만 — 뉴스는 LLM 입력 제외)**, **공시가 모두 장 마감 후 공개**(요약 직전 프롬프트 조립에서 판정), **연동 직후 소급 전용 분석**, **요약 대기 만료**(생성 후 24시간 창 안에 요약하지 못한 COLLECTING — 키 없음 · Redis 장애 · 락 경합, 재시도 실행 둘째 단계에서 종결). 재시도 중인 FAILED는 한도 · 예산 초과 · 차감 후보 0명 · 입력 없음이어도 SUMMARY_SKIPPED로 바꾸지 않고 FAILED 그대로 둔다(시도 횟수 그대로) |
+| FAILED | 요약 실패(LLM 호출 실패 · 출력 검사 탈락) 또는 **수집 만료** — 요약 실패는 `summary_attempts`가 1 이상 상한 미만이면 재시도, 상한이면 종결. 수집이 생성 후 24시간 안에 끝나지 않은 분석은 근거 재수집 배치 첫 단계에서 FAILED로 종결(시도 횟수 0 — 재시도 안 함) |
+
+> 전이: PENDING → COLLECTING / NO_EVIDENCE / SUMMARY_SKIPPED / FAILED(수집 만료), COLLECTING → ANALYZED / SUMMARY_SKIPPED / FAILED, FAILED → ANALYZED / FAILED(재시도). 구현 현황: 수집 · 판정 · 요약 생략 · 요약 완료 · 요약 실패 · 수집 만료 · **요약 대기 만료(COLLECTING → SUMMARY_SKIPPED)** · **요약 서비스(AI-5)와 재시도 실행 연결** 모두 구현됨(2026-11-29). 재시도 실행 = ① PENDING 만료 → ② 요약 대기 만료 → ③ PENDING 재수집 → ④ 요약(COLLECTING · 재시도 FAILED, |변동률| 큰 순 · 단계당 최대 50건). 재시도하지 않는 호출 오류(인증 · 잘못된 요청 · 크레딧 소진)가 나오면 그 실행의 요약을 멈춘다
 
 **evidence_status 판정**
 | 상태 | 화면 표현 | 조건 |
 |---|---|---|
 | RELATED_FOUND | 관련 근거 확인 | 필터(행정성 · 정기성 공시 제외)를 통과한 공시 · 뉴스 1건 이상 |
-| MARKET_MOVE | 시장 · 업종 동반 움직임 | 근거 0건, 시장 대비 초과 변동이 기준 이내 |
-| NOT_FOUND | 관련 근거 확인 불가 | 근거 0건, 시장 대비 개별 움직임 |
+| MARKET_MOVE | 시장 · 업종 동반 움직임 | 근거 0건, 시장 대비 초과 변동이 2.0%p 이내이고 지수 변동폭 이내 |
+| NOT_FOUND | 관련 근거 확인 불가 | 근거 0건, 시장 대비 개별 움직임 또는 지수 값 없음(지수 변동률 · 초과 변동은 NULL) |
 
-> 신뢰 등급이 아니라 **근거 확인 결과**다. 초과 변동 기준(기존 2%p) · 업종 데이터 · 공시 유형 필터 `[구현 시 확정]`
+> 신뢰 등급이 아니라 **근거 확인 결과**다. 초과 변동 기준 2.0%p(설정값 `assetory.analysis.market-move.max-excess-rate`), 업종 데이터 미사용, 공시 유형 B · I · D (01 §14 #11 · #12)
 > ETF는 공시 · 뉴스를 수집하지 않으므로 MARKET_MOVE 또는 NOT_FOUND만 가진다
 
 > 임계치 기준이 사용자마다 달라도(5% / 8%) 공유 분석은 **종목의 사실**만 담는다. 어떤 사용자에게 보여줄지는 `user_market_events`가 결정한다.
@@ -779,15 +817,17 @@ other_change_amount  = day_change_amount − market_change_amount
 | analysis_id | BIGINT FK | → stock_event_analyses |
 | source_type | ENUM | DISCLOSURE / NEWS / MACRO |
 | title | VARCHAR(500) | |
-| source_name | VARCHAR(100) | DART / 언론사 / ECOS |
-| published_at | DATETIME NULL | 발표 · 게시 시각 — 타임라인 정렬, 가격 변동 시점과의 선후 판단. 시각 미제공 공시(날짜만) 처리 `[확인 필요]` |
+| source_name | VARCHAR(100) | DART / 뉴스는 원문 링크의 host(언론사 이름은 API가 주지 않음) |
+| published_at | DATETIME NULL | 발표 · 게시 시각 — 타임라인 정렬, 장 마감 후 판정. **DART 공시는 시각을 주지 않아 NULL**이고 날짜는 `external_id`(접수번호) 앞 8자리 |
 | url | VARCHAR(1000) | 원문 링크 |
 | snippet | TEXT NULL | |
 | relevance_rank | INT NULL | |
-| external_id | VARCHAR(200) | 공시 접수번호 · 기사 ID |
+| external_id | VARCHAR(200) | 공시 접수번호 · 기사 원문 URL |
+| created_at · updated_at | DATETIME | `BaseTimeEntity`. 뉴스 보관 기준 — 저장 20일이 지나면 매일 03:30 삭제 |
 
 > UNIQUE (analysis_id, external_id)
-> 장 마감 이후 공개된 근거는 당일 변동의 원인처럼 표시하지 않는다. 수집 시간창 · 저장/표시 방식 `[확인 필요]`
+> 장 마감 이후 공개된 근거는 당일 변동의 원인처럼 표시하지 않는다. 수집은 시각과 무관하고, **조회 단계에서** 근거마다 판정한다 — 이후(그날 장 마감 시각 이상, 15:30 정각 포함 · 지연일 16:30) / 이전 / 판정 불가(같은 날 · 시각 없음). 저장 컬럼은 두지 않는다
+> source_type: DISCLOSURE는 LLM 입력, NEWS는 화면 표시 전용(이용조건), MACRO는 현재 쓰지 않는다(지표 값은 macro_indicators에서 읽음)
 
 ### 5.3 user_market_events — 사용자 이벤트 ★ 신규
 > 공유 분석에 **내 비중 · 내 손익**을 결합한 레코드. 자산 기록 · 알림 · 결산이 이 테이블을 참조한다.
@@ -803,9 +843,9 @@ other_change_amount  = day_change_amount − market_change_amount
 | position_ratio | DECIMAL(5,2) NULL | 내 총자산 대비 비중 — 소급 이벤트는 NULL |
 | profit_loss_rate | DECIMAL(8,4) NULL | 내 원금 대비 손익 — 소급 이벤트는 NULL |
 | applied_threshold | DECIMAL(10,4) | 당시 적용 임계치 |
-| summary_provided | BOOLEAN | 이 사용자에게 요약이 제공되었는지 |
+| summary_provided | BOOLEAN | 이 사용자에게 요약이 제공되었는지 — 요약이 생기면 그 분석에 연결된 이벤트 전체(소급 포함)를 한 번에 true로 바꾸고, 그 뒤 생긴 이벤트는 분석이 ANALYZED면 생성할 때 true. 이벤트 생성은 분석을 공유 락(FOR SHARE)으로 읽어, 같은 순간 요약이 끝나도 false로 남지 않는다 |
 | is_backfilled | BOOLEAN D:false | 연동 전 발생한 보유 종목 이벤트 — 알림 미발송, 사용자 금액 필드 NULL (과거 보유수량을 알 수 없음) |
-| notify_status | ENUM | NONE / INDIVIDUAL / BUNDLED / SUPPRESSED |
+| notify_status | ENUM | NONE / INDIVIDUAL / BUNDLED / SUPPRESSED — NONE = 아직 알림 처리 안 함(생성 시 · 소급은 계속 NONE), INDIVIDUAL · BUNDLED = 개별 · 묶음 알림에 들어감, SUPPRESSED = 감지 뒤 수신을 꺼서 알림 없이 종결. 알림 생성이 NONE인 행만 조건부 UPDATE한다 (§11.3, 2026-12-01) |
 | created_at | DATETIME | |
 
 > UNIQUE (user_id, analysis_id)
@@ -961,6 +1001,14 @@ other_change_amount  = day_change_amount − market_change_amount
 | bundled_event_ids | JSON NULL | 묶인 사용자 이벤트 목록 |
 | status | ENUM | PENDING / SENT / FAILED / SUPPRESSED |
 | read_at | DATETIME NULL | |
+| created_at / updated_at | DATETIME | 감사 컬럼(BaseTimeEntity) — 알림 센터 조회 · 정렬 기준 (2026-12-01 추가) |
+
+> **구현 (작업 14, 2026-12-01)**
+> - 지금은 **웹 안 알림만** — 만들 때 `status = SENT`이고 `notification_deliveries`는 쓰지 않는다(웹 푸시 때 PENDING · 발송 이력과 함께 쓴다).
+> - 만드는 것은 급등락 분석 알림 2종: 개별(`VIEW_ANALYSIS` → `/analysis/{ticker}/{date}`, `detection_event_id` 연결) · 묶음(`VIEW_RECORD` → `/records?date={date}`, `is_bundle = true`, `bundled_event_ids` = 묶인 사용자 이벤트 id, `detection_event_id` NULL). 감지 기록이 없는 이벤트의 개별 알림도 NULL.
+> - 문구(title · body)는 만들 때 저장한 값이다 — 나중에 분석 상태가 바뀌어도 고치지 않는다(이벤트당 1번).
+> - 알림 센터는 `created_at` 최근 30일 · 최대 100건(설정값)만 조회한다. **삭제 배치는 없다**(보관 기준은 조회 기준).
+> - 연동 인증 실패(FR-CN-05) 알림은 아직 없다 — `action_type`에 연동 화면 값이 필요하다(후보 `VIEW_CONNECTION`, 추가 시 ENUM 변경 · prod ALTER 필요).
 
 ### 8.5 notification_deliveries
 | 컬럼 | 타입 | 설명 |
@@ -981,12 +1029,12 @@ other_change_amount  = day_change_amount − market_change_amount
 
 | 용도 | 키 | 타입 | TTL | 설명 |
 |---|---|---|---|---|
-| **공유 분석 락** | `lock:analysis:{ticker}:{date}` | String | 5분 | 동일 종목 · 날짜 분석 동시 생성 차단 (FR-CA-11) |
+| **공유 분석 락** | `lock:analysis:{ticker}:{date}` | String | 5분 | 같은 종목 · 날짜 **근거 수집** 동시 실행 차단 — 못 잡으면 건너뛰고 재시도 스케줄러가 처리. 분석 행 생성은 업서트 + UNIQUE (FR-CA-11) |
 | **사용자 요약 한도** | `ai:quota:cause:{userId}:{yyyyMMdd}` | Counter | 1일 | 신규 요약 일 10건 (FR-AI-02) |
 | **목표 코멘트 한도** | `ai:quota:goal:{goalId}:{eventType}:{yyyyMMdd}` | String | 1일 | 이벤트당 1회 — 키 · 이벤트 목록 `[구현 시 확정]` (FR-AI-05) |
 | **전역 예산** | `ai:budget:global:{yyyyMMdd}` | Counter | 2일 | 일 전체 호출 수 (FR-AI-08) |
 | 전역 월 예산 | `ai:budget:global:{yyyyMM}` | Counter | 32일 | |
-| 개별 알림 카운터 | `notify:stock:{userId}:{yyyyMMdd}` | Counter | 1일 | 개별 3건 초과 판정 (FR-NT-12) |
+| 개별 알림 카운터 | `notify:stock:{userId}:{yyyyMMdd}` | Counter | 1일 | 개별 3건 초과 판정 (FR-NT-12) — **미사용**(2026-12-01): 그날 개별 건수는 `user_market_events.notify_status = INDIVIDUAL` 행 수로 센다(알림 생성 트랜잭션 안에서 조회) |
 | 발송 상한 | `notify:rate:{userId}:{ruleCode}` | Counter | 규칙별 | (FR-NT-05) |
 | 한투 API 토큰 | `kis:access-token` | String | 토큰 만료 | 토큰 재사용 |
 | 알림 큐 (후보) | `stream:notifications` | Stream | — | Redis Stream 채택 시에만 사용. DB PENDING 폴링이면 불필요 `[구현 시 확정]` |
@@ -1009,16 +1057,16 @@ other_change_amount  = day_change_amount − market_change_amount
 ```
 사용자 A, B, C가 모두 X종목 보유, X종목 -6%
 
-A 처리 → stock_event_analyses(X, 오늘) 조회 → 없음
-       → SET lock:analysis:X:오늘 NX EX 300 → 성공
-       → 근거 수집 → LLM 요약 (A의 quota +1) → 저장 → 락 해제
-B 처리 → 조회 → 있음 (ANALYZED) → 재사용, LLM 미호출, quota 미차감
-C 처리 → 조회 → 있음 → 재사용
+감지(A · B · C) → stock_event_analyses(X, 오늘) 업서트 — 1행만 생김(PENDING), 사용자 이벤트 3건
+근거 수집 → SET lock:analysis:X:오늘 NX EX 300 → 성공한 쪽만 수집 · 판정 → 저장 → 락 해제
+요약 → 차감 후보(소급 아닌 활성 사용자, 이벤트 id 순) 중 한도가 남은 첫 1명(A) quota +1 → LLM 1회
+     → ANALYZED → 연결 이벤트 A · B · C의 summary_provided 일괄 true
+B · C → 재사용, LLM 미호출, quota 미차감
 
 결과: 사용자 3명, LLM 호출 1회
 ```
 
-> 락 획득 실패 시 짧게 대기 후 재조회한다. DB의 UNIQUE (ticker, event_date)가 **최종 방어선**이다.
+> 락을 못 잡으면 기다리지 않고 건너뛴다(그 분석은 PENDING으로 남아 30분 재시도 대상). DB의 UNIQUE (ticker, event_date)가 **최종 방어선**이다.
 
 ---
 
@@ -1038,11 +1086,12 @@ C 처리 → 조회 → 있음 → 재사용
 | event_sources | `(analysis_id, published_at)` | 근거 타임라인 |
 | event_sources | UNIQUE `(analysis_id, external_id)` | 근거 중복 방지 |
 | user_market_events | UNIQUE `(user_id, analysis_id)` | 사용자 이벤트 멱등성 |
-| user_market_events | `(user_id, event_date DESC)` | 변화 카드 · 결산 상위 이벤트 |
+| user_market_events | `(user_id, event_date DESC)` | 변화 카드 · 결산 상위 이벤트 · 지난 이벤트 — 실제 생성은 ASC(InnoDB 역방향 읽기) |
+| user_market_events | `analysis_id` (FK 인덱스, MySQL 자동 생성) | 요약 차감 후보 · `summary_provided` 일괄 갱신 |
 | goal_progress_snapshots | UNIQUE `(investment_goal_id, snapshot_date)` | 진척 추이 |
 | user_detection_settings | UNIQUE `(user_id, detection_rule_id)` | 설정 병합 |
 | detection_events | UNIQUE `(user_id, event_key)` | 감지 멱등성 |
-| notifications | `(user_id, created_at DESC)` | 알림 센터 |
+| notifications | `(user_id, created_at DESC)` | 알림 센터 — 실제 생성은 ASC(`idx_notifications_user_created`, InnoDB 역방향 읽기) |
 | notification_deliveries | `(status, attempt_count)` | 재시도 대상 |
 | deposit_details | `(maturity_date)` | 만기 스캔 |
 | financial_products | `(product_type, save_term, max_rate DESC)` | 최고 금리 |
@@ -1062,6 +1111,8 @@ CODEF 연동(증권 계좌 assets 행 생성) → 연동 저장 트랜잭션 커
   → 보유 종목 최근 30일 시세 소급 → stock_prices
   → |change_rate| ≥ 5% 날짜마다 stock_event_analyses 조회 · 생성
   → user_market_events 생성 (is_backfilled = true, notify_status = NONE, 금액 필드 NULL)
+  → 날짜 < 오늘 · PENDING 분석의 근거 수집(|변동률| 큰 순 최대 50건, LLM 미호출)
+     → 소급 이벤트만 연결된 분석은 SUMMARY_SKIPPED (오늘 날짜 분석은 정기 흐름이 처리)
   → user_settings.backfill_completed = true
 ```
 > 소급 이벤트는 **알림을 보내지 않는다.** 화면에서만 보여준다.
@@ -1084,6 +1135,7 @@ CODEF 증권 수집(ACTIVE 연동만, AUTH_FAILED · EXPIRED는 호출 없이 �
   → asset_detail_snapshots (성공한 자산만) / asset_snapshots
   → COMPLETE면 직전 COMPLETE 기록 대비 day_change · market_change · other_change 사전 계산 (공식 · NULL 조건 §4.7)
   → 사용자 단위 실패 격리: 한 사용자 처리 중 예외는 그 사용자 행을 만들지 않고 다음 사용자로 넘어간다(FAILED로 바꾸지 않음)
+  → 급등락 감지(COMPLETE 사용자만, §11.3) → 그날 분석 BAT-1(수집 · 요약) → 알림 생성 — 단계 예외는 스냅샷 · 감지 결과에 영향 없음
 ```
 > **판정 입력은 이번 배치 실행의 결과만** — 계좌별 수집 결과(또는 이번 실행의 sync_jobs.id 집합)로 상태를 판정하고, 평가 · 합산도 이번 실행에서 확보한 결과로 한다. 수동 새로고침으로 나중에 바뀐 현재 holdings를 다시 읽어 섞지 않는다. 새 테이블 · 컬럼 없이 실행 결과를 넘기는 방식을 우선한다.
 > (해석 메모, 2026-10-28) 위 "새 테이블 · 컬럼 없이"는 **판정 입력을 넘기는 방식**(실행 결과를 메모리로 전달)에 대한 것이다. 판정 결과를 남기는 **기록 컬럼**(asset_detail_snapshots `quantity` · `price`, §4.8)의 추가와는 충돌하지 않는다.
@@ -1108,24 +1160,39 @@ CODEF 증권 수집(ACTIVE 연동만, AUTH_FAILED · EXPIRED는 호출 없이 �
 
 ### 11.3 급등락 감지 → 공유 분석 → 알림
 ```
-사용자별 보유 종목 순회
+사용자별 보유 종목 순회 (16:00 배치, 자산 기록 완료 직후)
   → 적용 임계치 = COALESCE(사용자값, 기본값 5%)
   → |change_rate| ≥ 임계치인 종목 추출
   ↓ 종목마다
-  → stock_event_analyses (ticker, date) 조회
-      ├ 있음 → 재사용
-      └ 없음 → Redis 락 → 근거 수집(DART · 뉴스 · 지표, ETF는 지표만) → excess_rate 계산
-               → evidence_status 판정
-               → 근거 0건: NO_EVIDENCE, LLM 미호출
-               → 근거 있음: 사용자 quota · 전역 예산 확인
-                    ├ 여유 → LLM 요약 → ANALYZED
-                    └ 초과 → SUMMARY_SKIPPED (근거는 제공)
-  → user_market_events 생성 (내 비중 · 손익 계산)
-  → asset_snapshots.has_event = true
-  → detection_events 생성
-  ↓ 알림
-  → 변동률 큰 순 정렬 → 상위 3건 개별 알림, 나머지 묶음 1건
-  → 알림 큐(구현 방식 [구현 시 확정]) → 워커 → 웹 푸시 · 텔레그램(연결한 사용자만) → notification_deliveries
+  → stock_event_analyses (ticker, date) 업서트(PENDING) · 공유 락 읽기 → 재사용 또는 새 행
+  → user_market_events 생성 (내 비중 · 손익, 분석이 ANALYZED면 summary_provided = true)
+  → asset_snapshots.has_event = true → detection_events 생성
+  ↓ 근거 수집 (일일 배치 BAT-1 — 감지 직후 같은 실행에서 그날 분석만, AI-6 우선순위 · 최대 max-per-run건 /
+  │            재시도 스케줄러 30분 — 이전 날짜 · 남은 건 / 연동 직후 소급)
+  → Redis 락 lock:analysis:* → 수집(DART · 뉴스, ETF는 수집 없음) · 한투 시장 구분 → 지수 대비 판정
+      ├ 근거 0건 → NO_EVIDENCE (LLM 미호출)
+      ├ 공시 없음(뉴스만) · 소급 전용 → SUMMARY_SKIPPED
+      ├ 공시 일시 오류 → PENDING 유지(24시간 안 재수집, 지나면 FAILED 종결)
+      └ 공시 있음 → COLLECTING
+  ↓ 요약 (BAT-1 — 그날 COLLECTING / 재시도 실행 30분의 요약 단계. 재시도하지 않는 LLM 오류면 남은 요약을 멈춘다)
+  → Redis 락 lock:analysis:* (수집과 같은 키) → 이미 ANALYZED면 호출 0회 · 키 없으면 상태 그대로
+  → 공시 → 프롬프트 조립(장 마감 후 공시 제외 · 상한 10건)
+      ├ 넣을 공시 없음(공시가 모두 장 마감 후 공개) → SUMMARY_SKIPPED
+  → 차감 후보 중 한도 남은 첫 1명 · 전역 예산 확인 → LLM → 출력 검사
+      ├ 통과 → ANALYZED → 연결 이벤트 summary_provided 일괄 true
+      ├ 한도 · 예산 초과 → SUMMARY_SKIPPED (근거는 제공)
+      ├ 상한 확인 불가(Redis 장애) → 상태 그대로 (다음 실행에서 다시, 창이 지나면 요약 대기 만료)
+      └ 호출 실패 · 검사 탈락 → FAILED (summary_attempts 최대 3회까지 재시도, 재시도 중 FAILED는 한도 초과여도 FAILED 유지)
+  ↓ 알림 (BAT-1 직후 · 재시도 실행 ⑤ — 같은 생성 서비스, 2026-12-01 구현)
+  → 후보: notify_status = NONE · 소급 아님 · 이벤트 날짜 ≥ 오늘 − 30일
+  → 사용자 · 날짜 단위로 그날 이벤트가 **모두** 준비됐을 때만:
+     준비 = 분석 최종 상태(ANALYZED · NO_EVIDENCE · SUMMARY_SKIPPED · 재시도하지 않는 FAILED)
+            또는 감지 시각(detection_events.detected_at, 없으면 이벤트 created_at) + 60분 경과(설정값 — "근거 확인 중" 문구)
+  → 감지 뒤 급등락 알림을 끈 사용자 → 알림 없이 SUPPRESSED
+  → |내 평가금액 변동| → |변동률| → 종목코드 순 정렬, 남은 개별 자리 = individual_limit_per_day(3) − 그날 INDIVIDUAL 건수
+     → 개별 알림, 나머지는 묶음 1건(bundle_overflow)
+  → 한 트랜잭션: NONE인 행만 INDIVIDUAL · BUNDLED로 조건부 UPDATE → 바뀐 행 수 = 대상 수일 때만 notifications INSERT(status SENT), 다르면 롤백
+  → (다음 단계) 웹 푸시 · 텔레그램 발송 워커 → notification_deliveries
 ```
 
 **총자산 변동 (뉴스 수집 없음)**
@@ -1181,13 +1248,14 @@ ACTIVE 목표 순회 (당일 asset_snapshots가 COMPLETE인 사용자만)
 
 | 메트릭 | 타입 | 태그 |
 |---|---|---|
-| `batch.step.duration` | Timer | step (collect · detect · analyze · notify · monthly) — collect는 일일 배치 전체. 하위 단계(codef · price · snapshot) 분리는 제안 |
+| `batch.step.duration` | Timer | step (collect · detect · analyze · analyze-retry · notify · monthly) — collect는 일일 배치 전체, analyze는 일일 배치의 그날 분석(BAT-1), analyze-retry는 30분 근거 재수집, notify는 알림 생성(배치 · 재시도 공통). 하위 단계(codef · price · snapshot) 분리는 제안 |
 | `batch.close_to_notify.duration` | Timer | — |
 | `external.api.calls` | Counter | provider, api (token · daily-price · stock-info), result (success · fail) |
 | `external.api.latency` | Timer | provider, api |
 | `market.price.collect` | Counter | result (collected · halted · failed) — 종목별 시세 수집 결과 |
 | `batch.run` | Counter | batch (daily-asset), result (completed · holiday · aborted · deferred) — 판정 불가 · 장 마감 전 실행 중단을 잡는다 |
-| `llm.calls` | Counter | purpose (cause · goal · monthly), result |
+| `llm.calls` | Counter | purpose (cause · goal · monthly), result (success · auth · rate_limit · quota_exceeded · server_error · unknown_status · network_error · invalid_response · truncated · bad_request · config_missing) — 응답을 받으면 success(출력 검사 탈락도 포함) |
+| `llm.output.rejected` | Counter | purpose, rule (causal · solicit · forecast · ungrounded_number · empty) — 출력 검사 탈락, 걸린 규칙마다 1 |
 | `llm.tokens` | Counter | purpose, kind (prompt · completion) |
 | `analysis.cache` | Counter | result (**hit** · miss) — 공유 캐시 적중률 |
 | `analysis.evidence_status` | Counter | status (RELATED_FOUND · MARKET_MOVE · NOT_FOUND) |

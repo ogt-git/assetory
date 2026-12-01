@@ -1,5 +1,7 @@
 export const paths = {
   login: () => '/login',
+  signup: () => '/signup',
+  passwordReset: () => '/password-reset',
   dashboard: () => '/',
   records: (date?: string) => (date ? `/records?date=${date}` : '/records'),
   reports: () => '/reports',

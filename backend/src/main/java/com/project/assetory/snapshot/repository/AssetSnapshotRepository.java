@@ -2,6 +2,7 @@ package com.project.assetory.snapshot.repository;
 
 import com.project.assetory.snapshot.domain.AssetSnapshot;
 import com.project.assetory.snapshot.domain.SnapshotStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -109,4 +110,8 @@ public interface AssetSnapshotRepository extends JpaRepository<AssetSnapshot, Lo
 
         Long getFirstMarketRows();
     }
+
+    // 최근 기록 날짜 (작업 14 D8 놓친 이벤트) — 상태 무관(PARTIAL · FAILED 날 포함), 최신순. UNIQUE (user_id, snapshot_date)라 날짜가 겹치지 않는다
+    @Query("SELECT s.snapshotDate FROM AssetSnapshot s WHERE s.user.id = :userId ORDER BY s.snapshotDate DESC")
+    List<LocalDate> findRecentSnapshotDates(@Param("userId") Long userId, Limit limit);
 }

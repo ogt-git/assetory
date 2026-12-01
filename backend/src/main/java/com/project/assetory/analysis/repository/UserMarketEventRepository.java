@@ -1,5 +1,6 @@
 package com.project.assetory.analysis.repository;
 
+import com.project.assetory.analysis.domain.NotifyStatus;
 import com.project.assetory.analysis.domain.UserMarketEvent;
 import com.project.assetory.user.domain.UserStatus;
 import org.springframework.data.domain.Limit;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -82,4 +84,28 @@ public interface UserMarketEventRepository extends JpaRepository<UserMarketEvent
             update UserMarketEvent e set e.summaryProvided = true, e.updatedAt = :now
             where e.analysis.id = :analysisId and e.summaryProvided = false""")
     int markSummaryProvided(@Param("analysisId") Long analysisId, @Param("now") LocalDateTime now);
+
+    /**
+     * 알림 생성 후보 (작업 14 D3) — 아직 처리 안 한(NONE) 실시간 이벤트, 이벤트 날짜 ≥ from. 공유 분석을 함께 읽는다(상태 · 종목명 · 변동률).
+     * 소급 이벤트는 알림 대상이 아니라 NONE으로 남아도 제외한다. 사용자 · 날짜로 묶을 수 있게 정렬한다
+     */
+    @Query("""
+            select e from UserMarketEvent e join fetch e.analysis
+            where e.notifyStatus = com.project.assetory.analysis.domain.NotifyStatus.NONE and e.backfilled = false
+              and e.eventDate >= :from
+            order by e.user.id, e.eventDate, e.id""")
+    List<UserMarketEvent> findNotifyCandidates(@Param("from") LocalDate from);
+
+    // 그날 이미 개별 알림으로 보낸 이벤트 수 (D3 남은 자리) — 사용자 id 조건(AGENTS 9장)
+    long countByUserIdAndEventDateAndNotifyStatus(Long userId, LocalDate eventDate, NotifyStatus notifyStatus);
+
+    /**
+     * 알림 처리 표시 (작업 14 D4) — NONE인 행만 바꾼다. 반환 = 바꾼 행 수. 호출자는 대상 수와 다르면(다른 실행이 먼저 처리) 트랜잭션을 롤백한다.
+     * 벌크 UPDATE라 updated_at을 직접 넣는다(markSummaryProvided와 같은 관례). 바꾼 행은 커밋까지 행 락이 잡혀 동시 실행은 0행을 받는다
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update UserMarketEvent e set e.notifyStatus = :to, e.updatedAt = :now
+            where e.id in :ids and e.notifyStatus = com.project.assetory.analysis.domain.NotifyStatus.NONE""")
+    int markNotified(@Param("ids") Collection<Long> ids, @Param("to") NotifyStatus to, @Param("now") LocalDateTime now);
 }

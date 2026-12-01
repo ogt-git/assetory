@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import BottomTabLayout from '@/shared/components/layout/BottomTabLayout'
 import RequireAuth from '@/features/auth/RequireAuth'
 import LoginPage from '@/pages/login/LoginPage'
+import SignupPage from '@/pages/signup/SignupPage'
+import PasswordResetPage from '@/pages/passwordReset/PasswordResetPage'
 import DashboardPage from '@/pages/dashboard/DashboardPage'
 import RecordsPage from '@/pages/records/RecordsPage'
 import ReportsPage from '@/pages/reports/ReportsPage'
@@ -21,6 +23,8 @@ export function AppRouter() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/password-reset" element={<PasswordResetPage />} />
       <Route path="/onboarding" element={<OnboardingPage />} />
 
       {/* 로그인이 필요한 화면 — 비로그인이면 /login으로 */}

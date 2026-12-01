@@ -4,6 +4,12 @@ spring:
     url: jdbc:mysql://overridden-by-testcontainers/test
     username: test
     password: test
+    # 테스트 전용 — 테스트 컨텍스트(약 16개)가 각자 연결 10개를 쥐면 MySQL 한도(151)를 넘는다. 컨텍스트당 최대 5 · 유휴 1로 제한
+    # idle-timeout은 HikariDataSource의 long(ms) 속성이라 단위 문자열(30s)을 쓰지 않는다
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      idle-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: create-drop

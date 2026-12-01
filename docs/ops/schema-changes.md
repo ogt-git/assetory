@@ -28,6 +28,37 @@
 | 2026-11-05 | detection_events | 신규 테이블 — 감지 기록. UNIQUE `uk_detection_events_user_key (user_id, event_key)`, `payload` JSON NOT NULL, `user_market_event_id` NULL 허용 | 05 §8.3 · §10, FR-DT-06 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
 | 2026-11-09 | event_sources | 신규 테이블 — 공유 분석의 근거. UNIQUE `uk_event_sources_analysis_external (analysis_id, external_id)`, 인덱스 `idx_event_sources_analysis_published (analysis_id, published_at)`. `published_at` NULL 허용(시각 미제공 공시). `created_at` · `updated_at`은 05 §5.2에 없는 감사 컬럼 | 05 §5.2 · §10, FR-CA-01 · 02 · 04 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
 | 2026-11-10 | macro_indicators | 신규 테이블 — 지수 · 거시지표 일별 값. UNIQUE `uk_macro_indicators_code_date (indicator_code, base_date)`. `indicator_code`는 VARCHAR(30), `source`는 ENUM, `change_rate` NULL 허용(BASE_RATE). `created_at` · `updated_at`은 05 §4.10에 없는 감사 컬럼 | 05 §4.10 · §10, FR-MK-02 · 03 | 불필요(첫 배포 전 변경, 초기 스키마에 포함) |
+| 2026-11-29 | stock_event_analyses | `summary_attempts INT NOT NULL DEFAULT 0` 추가 — 요약 시도 횟수(LLM 응답마다 +1). 0 = 요약을 시도하지 않음(수집 만료 포함), 상한(`assetory.analysis.summary.max-attempts`, 기본 3) = 요약 포기. 테스트 DDL엔 기본값이 없어 native 업서트가 0을 직접 넣는다 | 05 §5.1, 04 FR-CA-14 | 불필요(첫 배포 전) |
+| 2026-12-01 | notifications | 신규 테이블 — 사용자 알림(작업 14, 지금은 웹 안 알림만). 인덱스 `idx_notifications_user_created (user_id, created_at)` — 05 §10의 DESC 대신 ASC. `detection_event_id` NULL 허용(묶음 · 감지 기록 없음), `bundled_event_ids` JSON NULL. `created_at` · `updated_at`은 05 §8.4에 없는 감사 컬럼(05 반영 제안). `notification_deliveries`는 만들지 않음(웹 푸시 때) | 05 §8.4 · §10, FR-NT-01 · 12 | 불필요(첫 배포 전) |
+
+### 2026-12-01 — notifications (신규)
+
+첫 배포 전 변경이라 실행하지 않는다. 초기 DDL을 만들 때 엔티티와 같은지 대조하는 참고용이다(Hibernate 6 · MySQL 8.0 기준).
+
+```sql
+CREATE TABLE notifications (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    detection_event_id BIGINT       NULL,      -- 개별 알림의 감지 기록, 묶음은 NULL
+    user_id            BIGINT       NOT NULL,
+    title              VARCHAR(200) NOT NULL,
+    body               TEXT         NOT NULL,
+    action_type        ENUM('ADJUST_THRESHOLD','COMPARE_PRODUCT','VIEW_ANALYSIS','VIEW_DASHBOARD','VIEW_GOAL','VIEW_MONTHLY_REPORT','VIEW_RECORD') NOT NULL,
+    action_url         VARCHAR(500) NOT NULL,
+    is_bundle          BIT          NOT NULL,
+    bundled_event_ids  JSON         NULL,      -- 묶음에 들어간 user_market_events.id 목록
+    status             ENUM('FAILED','PENDING','SENT','SUPPRESSED') NOT NULL,   -- 웹 안 알림은 만들 때 SENT
+    read_at            DATETIME(6)  NULL,
+    created_at         DATETIME(6)  NOT NULL,
+    updated_at         DATETIME(6)  NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_notifications_user_created (user_id, created_at),
+    CONSTRAINT fk_notifications_detection_event FOREIGN KEY (detection_event_id) REFERENCES detection_events (id),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id)
+);
+```
+
+- FK 이름은 Hibernate가 자동으로 정한다(엔티티에 이름 지정 없음) — 초기 DDL을 만들 때 실제 이름으로 맞춘다.
+- 되돌리기: `DROP TABLE notifications;`
 
 ### 2026-11-10 — macro_indicators (신규)
 

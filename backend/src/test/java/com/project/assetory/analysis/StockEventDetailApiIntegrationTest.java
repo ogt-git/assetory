@@ -242,6 +242,31 @@ class StockEventDetailApiIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
+    @DisplayName("뉴스 표시 정리 — 응답 title · snippet은 강조 태그 제거 · 엔티티 변환, DB는 원문 그대로, 공시 제목은 그대로 (작업 8)")
+    void newsTextCleanedInResponseOnly() throws Exception {
+        Scenario s = scenario("ANALYZED", "RELATED_FOUND", "테스트 전용 요약", 3, false);
+        String rawDisclosure = "테스트 전용 공시 <b>제목</b> &amp; 정정";
+        String rawTitle = "<b>테스트</b> 전용 &quot;기사&quot; &amp; &lt;b&gt;";
+        String rawSnippet = "&nbsp;<B>요약</B> &#39;문장&#39;&nbsp;";
+        disclosure(s, s.date(), rawDisclosure);
+        news(s, s.date().atTime(10, 0), rawTitle, rawSnippet);
+        news(s, s.date().atTime(11, 0), "테스트 전용 요약 없는 기사", null);
+
+        JsonNode data = detail(s);
+
+        JsonNode cleaned = data.get("news").get(0);
+        assertThat(cleaned.get("title").asText()).isEqualTo("테스트 전용 \"기사\" & <b>");
+        assertThat(cleaned.get("snippet").asText()).isEqualTo("요약 '문장'");
+        assertThat(data.get("news").get(1).get("snippet").isNull()).isTrue();
+        assertThat(data.get("disclosures").get(0).get("title").asText()).isEqualTo(rawDisclosure);
+
+        assertThat(jdbc.queryForMap("select title, snippet from event_sources where analysis_id = ? and source_type = 'NEWS' "
+                + "and published_at = ?", s.analysisId(), s.date().atTime(10, 0)))
+                .containsEntry("title", rawTitle)
+                .containsEntry("snippet", rawSnippet);
+    }
+
+    @Test
     @DisplayName("남의 이벤트 · 없는 날짜는 같은 404 — 존재 여부를 알 수 없다")
     void notFound_sameBody() throws Exception {
         Scenario mine = scenario("ANALYZED", "RELATED_FOUND", "테스트 전용 요약", 0, false);
@@ -384,9 +409,13 @@ class StockEventDetailApiIntegrationTest extends IntegrationTestSupport {
     }
 
     private void news(Scenario s, LocalDateTime publishedAt, String title) {
+        news(s, publishedAt, title, "테스트 전용 요약문");
+    }
+
+    private void news(Scenario s, LocalDateTime publishedAt, String title, String snippet) {
         String url = "https://news.example.test/" + UUID.randomUUID();
         tx.executeWithoutResult(st -> sourceRepository.insertIfAbsent(s.analysisId(), "NEWS", title, "news.example.test",
-                publishedAt, url, "테스트 전용 요약문", 1, url, LocalDateTime.now()));
+                publishedAt, url, snippet, 1, url, LocalDateTime.now()));
     }
 
     private Login newLogin() throws Exception {

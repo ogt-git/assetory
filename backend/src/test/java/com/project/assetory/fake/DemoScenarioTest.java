@@ -304,11 +304,82 @@ class DemoScenarioTest {
         }
 
         @Test
-        @DisplayName("1-b. 감지 대상 이벤트일 = 200 · 45 · 10 · 5평일 전, 서로 겹치지 않는다")
+        @DisplayName("1-b. 감지 대상 이벤트일 = 200 · 45 · 10 · 5 · 1 · 0평일 전(1 = 작업 14 놓친 이벤트, 0 = 마지막 기록일 — 작업 13 변화 카드), 서로 겹치지 않는다")
         void detectionDates() {
             assertThat(SCENARIO.detectionDates()).containsExactly(
-                    SCENARIO.surgeDate(), SCENARIO.plungeDate(), SCENARIO.newsOnlyDate(), SCENARIO.recentSurgeDate());
+                    SCENARIO.surgeDate(), SCENARIO.plungeDate(), SCENARIO.newsOnlyDate(), SCENARIO.recentSurgeDate(),
+                    SCENARIO.missedEventDate(), SCENARIO.latestDropDate());
             assertThat(SCENARIO.detectionDates()).doesNotHaveDuplicates();
+        }
+
+        @Test
+        @DisplayName("1-c. 변화 카드 시연(작업 13): 마지막 기록일 = 달력 마지막 날 · COMPLETE, 035720 · 069500은 보유 중이고 −5% 이하, 005930은 보유 중이고 이벤트가 아님(|변동률| < 5%)")
+        void latestDrop() {
+            LocalDate date = SCENARIO.latestDropDate();
+            List<LocalDate> calendar = SCENARIO.calendar();
+
+            assertThat(date).isEqualTo(calendar.get(calendar.size() - 1));
+            Day day = plan.days().stream().filter(d -> d.date().equals(date)).findFirst().orElseThrow();
+            assertThat(status(day)).contains(SnapshotStatus.COMPLETE);
+            for (String ticker : DemoScenario.LATEST_DROP_TICKERS) {
+                assertThat(quantity(day, ticker)).as(ticker).isPositive();
+                assertThat(rate(closes(ticker), date)).as(ticker).isLessThanOrEqualTo(new BigDecimal("-5"));
+            }
+            assertThat(DemoScenario.LATEST_DROP_TICKERS).containsExactlyInAnyOrder("035720", "069500");
+            assertThat(quantity(day, "005930")).isPositive();
+            assertThat(rate(closes("005930"), date).abs()).isLessThan(new BigDecimal("5"));
+        }
+
+        @Test
+        @DisplayName("1-f. 놓친 이벤트 시연(작업 14): 1평일 전 = 마지막 기록일 바로 전 기록일 · COMPLETE, 069500(ETF) 보유 중이고 +5% 이상, "
+                + "그날 다른 보유 종목은 이벤트가 아님. 마지막 기록일에도 069500을 보유(당일 하락 카드와 다른 날 이벤트)")
+        void missedEvent() {
+            LocalDate date = SCENARIO.missedEventDate();
+            List<LocalDate> calendar = SCENARIO.calendar();
+
+            assertThat(date).isEqualTo(calendar.get(calendar.size() - 2));
+            Day day = plan.days().stream().filter(d -> d.date().equals(date)).findFirst().orElseThrow();
+            assertThat(status(day)).contains(SnapshotStatus.COMPLETE);
+            assertThat(DemoScenario.MISSED_UP_TICKER).isEqualTo("069500");
+            assertThat(quantity(day, DemoScenario.MISSED_UP_TICKER)).isPositive();
+            assertThat(rate(closes(DemoScenario.MISSED_UP_TICKER), date)).isGreaterThanOrEqualTo(new BigDecimal("5"));
+            for (String ticker : List.of("005930", "035720")) {
+                assertThat(rate(closes(ticker), date).abs()).as(ticker).isLessThan(new BigDecimal("5"));
+            }
+        }
+
+        @Test
+        @DisplayName("1-e. 알림 시연(작업 14): demo3의 유일한 기록일 = 마지막 기록일 · COMPLETE, 035720을 보유해 그날 감지 대상(알림 1건). "
+                + "마지막 기록일 알림만 안 읽음으로 남기므로 이 날짜가 달력 마지막 날이어야 한다")
+        void demo3LatestDropNotification() {
+            UserPlan demo3 = SCENARIO.plan(DemoUser.DEMO3);
+            LocalDate date = SCENARIO.latestDropDate();
+
+            assertThat(demo3.days()).extracting(Day::date).containsExactly(date);
+            Day day = demo3.days().get(0);
+            assertThat(status(day)).contains(SnapshotStatus.COMPLETE);
+            assertThat(quantity(day, "035720")).isPositive();
+            assertThat(quantity(day, "069500")).isNull();
+            assertThat(rate(closes("035720"), date)).isLessThanOrEqualTo(new BigDecimal("-5"));
+        }
+
+        @Test
+        @DisplayName("1-d. 근거 수집 대상 = 감지가 만든 demo1 분석 전부 — 1평일 전 069500 · 마지막 기록일 035720 · 069500 포함(빠지면 분석이 PENDING으로 남는다)")
+        void evidenceTargets() {
+            assertThat(SCENARIO.evidenceTargets()).containsExactly(
+                    new DemoScenario.EvidenceTarget(SCENARIO.surgeDate(), DemoScenario.SURGE_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.plungeDate(), DemoScenario.PLUNGE_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.plungeDate(), DemoScenario.MARKET_MOVE_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.newsOnlyDate(), DemoScenario.NEWS_ONLY_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.recentSurgeDate(), DemoScenario.RECENT_SURGE_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.missedEventDate(), DemoScenario.MISSED_UP_TICKER),
+                    new DemoScenario.EvidenceTarget(SCENARIO.latestDropDate(), "035720"),
+                    new DemoScenario.EvidenceTarget(SCENARIO.latestDropDate(), "069500"));
+        }
+
+        private static List<DemoScenario.SeriesPoint> closes(String ticker) {
+            return SCENARIO.prices().get(ticker).stream()
+                    .map(p -> new DemoScenario.SeriesPoint(p.date(), p.close())).toList();
         }
 
         @Test

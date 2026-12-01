@@ -36,6 +36,9 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -237,6 +240,43 @@ class DailyAssetBatchIntegrationTest extends IntegrationTestSupport {
         assertThat(snapshot(user.userId())).isNull();
         assertThat(stockPriceRepository.count()).isZero();
         assertThat(runCount("aborted") - before).isEqualTo(1.0);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): 거래일 판정 불가 중단 → BATCH_FAILED 판정(컨텍스트는 웹훅 미설정이라 꺼짐 로그만)")
+    void ops_unknownAbortAlerts(CapturedOutput output) throws Exception {
+        linkedUser(ConnectedAccountStatus.ACTIVE);
+        doThrow(new KisApiException(KisErrorType.NETWORK_ERROR, null)).when(kis).getDailyPrices(anyString());
+
+        batchService.run();
+
+        assertThat(output.getOut()).contains("[OpsAlert] 꺼짐(웹훅 미설정) — 보내지 않음 type=BATCH_FAILED");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): CODEF 수집 대상 계좌가 전부 실패 → EXTERNAL_API_DOWN(CODEF) 판정, 배치 결과는 그대로")
+    void ops_codefAllFailedAlerts(CapturedOutput output) throws Exception {
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefFailure());
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.accountResults()).containsEntry(com.project.assetory.snapshot.domain.SnapshotInput.AccountStatus.FAILED, 1);
+        assertThat(output.getOut()).contains("type=EXTERNAL_API_DOWN key=EXTERNAL_API_DOWN:CODEF");
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    @DisplayName("운영 알림(작업 14 Phase 5): 평소 실행(CODEF 성공)에는 외부 API 장애 판정이 없다")
+    void ops_normalRunNoAlert(CapturedOutput output) throws Exception {
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        batchService.run();
+
+        assertThat(output.getOut()).doesNotContain("type=EXTERNAL_API_DOWN").doesNotContain("type=BATCH_FAILED");
     }
 
     // ---------- 장 마감 지연일 (수능일) ----------
@@ -691,6 +731,41 @@ class DailyAssetBatchIntegrationTest extends IntegrationTestSupport {
         assertThat(second.stockEvents()).isZero();
         assertThat(userEvents(user.userId())).isEqualTo(1);
         assertThat(detectionEvents(user.userId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("BAT-1: 감지 뒤 같은 실행에서 그날 분석 단계가 돈다 — 요약에 결과, 키 없음(수집기 모두 실패)이라 PENDING 유지(재시도 실행이 맡음)")
+    void analysis_runsAfterDetection() throws Exception {
+        referenceTickerMoves();
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.stockEvents()).isEqualTo(1);
+        assertThat(summary.analysis()).isNotNull();
+        assertThat(summary.analysis().targets()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.analysis().failed()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select analysis_status from stock_event_analyses where ticker = ? and event_date = ?",
+                String.class, "005930", DAY)).isEqualTo("PENDING");
+    }
+
+    @Test
+    @DisplayName("알림(작업 14): BAT-1 뒤 같은 실행에서 알림 단계가 돈다 — 분석 PENDING · 감지 직후(상한 전)라 만들지 않고 NONE 유지(재시도 ⑤가 이어받음)")
+    void notification_runsAfterAnalysis_notReadyYet() throws Exception {
+        referenceTickerMoves();
+        LinkedUser user = linkedUser(ConnectedAccountStatus.ACTIVE);
+        codefResponses.put(user.connectedId(), codefSuccess("100000", item("005930", "10", "700000")));
+
+        BatchSummary summary = batchService.run();
+
+        assertThat(summary.notifications()).isNotNull();
+        assertThat(summary.notifications().notReady()).isGreaterThanOrEqualTo(1);
+        assertThat(summary.notifications().errors()).isZero();
+        assertThat(jdbcTemplate.queryForObject("select notify_status from user_market_events where user_id = ?", String.class,
+                user.userId())).isEqualTo("NONE");
+        assertThat(jdbcTemplate.queryForObject("select count(*) from notifications where user_id = ?", Integer.class,
+                user.userId())).isZero();
     }
 
     @Test

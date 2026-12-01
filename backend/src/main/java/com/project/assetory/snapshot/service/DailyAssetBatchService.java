@@ -5,6 +5,7 @@ import com.project.assetory.asset.domain.Holding;
 import com.project.assetory.asset.repository.AssetRepository;
 import com.project.assetory.asset.repository.AssetRepository.ManualSnapshotTarget;
 import com.project.assetory.asset.repository.HoldingRepository;
+import com.project.assetory.analysis.service.DailyAnalysisService;
 import com.project.assetory.connect.codef.CodefErrorType;
 import com.project.assetory.connect.domain.BusinessType;
 import com.project.assetory.connect.domain.ConnectedAccountStatus;
@@ -25,6 +26,9 @@ import com.project.assetory.market.service.StockPriceCollectResult.TickerResult;
 import com.project.assetory.market.service.StockPriceCollectResult.TickerStatus;
 import com.project.assetory.market.service.StockPriceCollectService;
 import com.project.assetory.market.service.TradingDayService;
+import com.project.assetory.notification.service.NotificationCreateService;
+import com.project.assetory.ops.service.OpsAlertService;
+import com.project.assetory.ops.service.OpsAlertType;
 import com.project.assetory.snapshot.domain.AssetSnapshot;
 import com.project.assetory.snapshot.domain.SnapshotInput;
 import com.project.assetory.snapshot.domain.SnapshotInput.Account;
@@ -80,6 +84,9 @@ public class DailyAssetBatchService {
     private final long lockRetryWaitMs;
     private final StockChangeDetectionService stockChangeDetectionService;
     private final MacroIndicatorCollectService macroIndicatorCollectService;
+    private final DailyAnalysisService dailyAnalysisService;
+    private final NotificationCreateService notificationCreateService;
+    private final OpsAlertService opsAlertService;
 
     public DailyAssetBatchService(TradingDayService tradingDayService, StockSyncService stockSyncService,
                                   StockPriceCollectService stockPriceCollectService, SnapshotSaveService snapshotSaveService,
@@ -88,7 +95,11 @@ public class DailyAssetBatchService {
                                   MarketProperties marketProperties, MeterRegistry meterRegistry, Clock clock,
                                   @Value("${assetory.sync.batch.lock-retry-wait-ms:10000}") long lockRetryWaitMs,
                                   StockChangeDetectionService stockChangeDetectionService,
-                                  MacroIndicatorCollectService macroIndicatorCollectService) {
+                                  MacroIndicatorCollectService macroIndicatorCollectService,
+                                  DailyAnalysisService dailyAnalysisService,
+                                  NotificationCreateService notificationCreateService,
+                                  OpsAlertService opsAlertService) {
+        this.opsAlertService = opsAlertService;
         this.tradingDayService = tradingDayService;
         this.stockSyncService = stockSyncService;
         this.stockPriceCollectService = stockPriceCollectService;
@@ -103,16 +114,21 @@ public class DailyAssetBatchService {
         this.lockRetryWaitMs = lockRetryWaitMs;
         this.stockChangeDetectionService = stockChangeDetectionService;
         this.macroIndicatorCollectService = macroIndicatorCollectService;
+        this.dailyAnalysisService = dailyAnalysisService;
+        this.notificationCreateService = notificationCreateService;
     }
 
     /**
      * @param stockEvents     4b 급등락 감지로 새로 만든 사용자 이벤트 수 (A4)
      * @param detectionErrors 4b 감지 중 예외가 난 사용자 수 — 스냅샷 오류(userErrors)와 따로 센다
+     * @param analysis        4c 그날 분석(BAT-1) 결과 — 휴장일 · 단계 예외면 null
+     * @param notifications   4d 알림 생성 결과 — 휴장일 · 단계 예외면 null
      */
     public record BatchSummary(TradingDayStatus tradingDay, int accounts, Map<AccountStatus, Integer> accountResults,
                                int priceCollected, int priceHalted, int priceFailed,
                                Map<SnapshotStatus, Integer> snapshots, int userErrors,
-                               int stockEvents, int detectionErrors) {}
+                               int stockEvents, int detectionErrors, DailyAnalysisService.Result analysis,
+                               NotificationCreateService.Result notifications) {}
 
     // 이번 실행에서 계좌 1개를 수집한 결과 — SUCCESS일 때만 예수금 · 종목(종목코드 · 수량)을 담는다
     private record CollectedAccount(Long userId, Long assetId, AccountStatus status,
@@ -150,6 +166,7 @@ public class DailyAssetBatchService {
                 log.error("[DailyBatch] 장 마감 가드 전 실행 — 이번 실행 전체 중단 (cron 설정 확인 필요) date={} time={} guard={}",
                         snapshotDate, batchTime.toLocalTime(), marketProperties.closeGuardTime(snapshotDate));
                 countRun("aborted");
+                opsAlertService.alert(OpsAlertType.BATCH_FAILED, "장 마감 가드 전 실행 — 실행 중단(cron 설정 확인)");
             }
             return emptySummary(TradingDayStatus.UNKNOWN);
         }
@@ -164,6 +181,7 @@ public class DailyAssetBatchService {
         if (tradingDay == TradingDayStatus.UNKNOWN) {
             log.error("[DailyBatch] 거래일 판정 불가 — 이번 실행 전체 중단 (휴장으로 처리하지 않음) date={}", snapshotDate);
             countRun("aborted");
+            opsAlertService.alert(OpsAlertType.BATCH_FAILED, "거래일 판정 불가 — 실행 중단(그날 기록 없음)");
             return emptySummary(tradingDay);
         }
 
@@ -181,6 +199,7 @@ public class DailyAssetBatchService {
         // 3. 보유 종목 시세 — CODEF 수집 뒤라 이번에 새로 생긴 보유 종목도 포함된다
         StockPriceCollectResult prices = stockPriceCollectService.collect(snapshotDate);
         LocalDateTime collectedAt = LocalDateTime.now(clock);
+        alertExternalOutage(collected, prices);
 
         // 3b. 지수 · 지표 (B4, FR-MK-02 · 05 §11.2) — 시세 다음, 평가 · 판정 전.
         // 사용자 자산이 아니라 자산 기록 판정(COMPLETE · PARTIAL · FAILED)과 무관하다(5-C). 서비스는 트랜잭션 밖에서 돌고
@@ -240,6 +259,24 @@ public class DailyAssetBatchService {
             }
         }
 
+        // 4c. 그날 분석 BAT-1 (작업 14, 05 §11.3) — 감지 직후 같은 실행에서 그날 감지분을 수집 · 요약까지 끝낸다(알림은 분석이 끝난 뒤).
+        // 분석별 실패는 서비스 안에서 가두고, 단계 전체 예외도 배치 결과(스냅샷 · 감지)에는 영향을 주지 않는다
+        DailyAnalysisService.Result analysis = null;
+        try {
+            analysis = dailyAnalysisService.run(snapshotDate);
+        } catch (RuntimeException e) {
+            log.error("[DailyBatch] 그날 분석 단계 실패 — 스냅샷 · 감지는 유지, 재시도 실행이 이어받음 date={} error={}",
+                    snapshotDate, e.getClass().getSimpleName());
+        }
+
+        // 4d. 알림 생성 (작업 14 D2 ~ D7) — BAT-1 직후. 준비된(최종 상태 · 상한 지남) 사용자 · 날짜만 만들고 나머지는 재시도 실행 ⑤가 이어받는다
+        NotificationCreateService.Result notifications = null;
+        try {
+            notifications = notificationCreateService.run(LocalDateTime.now(clock));
+        } catch (RuntimeException e) {
+            log.error("[DailyBatch] 알림 생성 단계 실패 — 재시도 실행이 이어받음 date={} error={}", snapshotDate, e.getClass().getSimpleName());
+        }
+
         // 5. 종료
         Duration elapsed = Duration.ofNanos(System.nanoTime() - startNanos);
         Timer.builder("batch.step.duration").tag("step", "collect").register(meterRegistry).record(elapsed);
@@ -248,10 +285,12 @@ public class DailyAssetBatchService {
         collected.forEach(a -> accountResults.merge(a.status(), 1, Integer::sum));
         BatchSummary summary = new BatchSummary(tradingDay, accountTargets.size(), accountResults,
                 (int) prices.count(TickerStatus.COLLECTED), (int) prices.count(TickerStatus.HALTED),
-                (int) prices.count(TickerStatus.FAILED), snapshots, userErrors, stockEvents, detectionErrors);
-        log.info("[DailyBatch] 완료 date={} 연동={} 계좌결과={} 시세(성공/정지/실패)={}/{}/{} 시세중단={} 스냅샷={} 사용자오류={} 소요={}ms 감지={} 감지오류={}",
+                (int) prices.count(TickerStatus.FAILED), snapshots, userErrors, stockEvents, detectionErrors, analysis,
+                notifications);
+        log.info("[DailyBatch] 완료 date={} 연동={} 계좌결과={} 시세(성공/정지/실패)={}/{}/{} 시세중단={} 스냅샷={} 사용자오류={} 소요={}ms 감지={} 감지오류={} 분석={} 알림={}",
                 snapshotDate, summary.accounts(), accountResults, summary.priceCollected(), summary.priceHalted(),
-                summary.priceFailed(), prices.aborted(), snapshots, userErrors, elapsed.toMillis(), stockEvents, detectionErrors);
+                summary.priceFailed(), prices.aborted(), snapshots, userErrors, elapsed.toMillis(), stockEvents, detectionErrors,
+                analysis == null ? "실패" : analysis.targets() + "건", notifications == null ? "실패" : notifications.created() + "건");
         return summary;
     }
 
@@ -361,13 +400,27 @@ public class DailyAssetBatchService {
                 .map(StockPrice::getClosePrice);
     }
 
+    // 운영 알림(작업 14 Phase 5) — 외부 API 장애: 시세 수집 중단(연속 실패로 남은 호출을 멈춤), CODEF 수집 대상 계좌 전부 실패(인증 제외 계좌는 대상 아님)
+    private void alertExternalOutage(List<CollectedAccount> collected, StockPriceCollectResult prices) {
+        if (prices.aborted()) {
+            opsAlertService.alert(OpsAlertType.EXTERNAL_API_DOWN, "KIS",
+                    "시세 수집 중단(연속 실패) — 실패 종목 " + prices.count(TickerStatus.FAILED) + "건");
+        }
+        List<CollectedAccount> attempted = collected.stream().filter(a -> a.status() != AccountStatus.EXCLUDED_AUTH).toList();
+        boolean allFailed = !attempted.isEmpty() && attempted.stream()
+                .allMatch(a -> a.status() == AccountStatus.FAILED || a.status() == AccountStatus.LOCK_FAILED);
+        if (allFailed) {
+            opsAlertService.alert(OpsAlertType.EXTERNAL_API_DOWN, "CODEF", "CODEF 수집 대상 계좌 전부 실패 — " + attempted.size() + "건");
+        }
+    }
+
     // batch.run — 실행 결과 (completed / holiday / aborted / deferred). 05 §12 반영 필요
     private void countRun(String result) {
         Counter.builder("batch.run").tag("batch", "daily-asset").tag("result", result).register(meterRegistry).increment();
     }
 
     private static BatchSummary emptySummary(TradingDayStatus tradingDay) {
-        return new BatchSummary(tradingDay, 0, Map.of(), 0, 0, 0, Map.of(), 0, 0, 0);
+        return new BatchSummary(tradingDay, 0, Map.of(), 0, 0, 0, Map.of(), 0, 0, 0, null, null);
     }
 
     private static void sleep(long millis) {

@@ -10,6 +10,7 @@ import com.project.assetory.analysis.domain.StockEventAnalysis;
 import com.project.assetory.analysis.domain.UserMarketEvent;
 import com.project.assetory.analysis.dto.StockEventDetailResponse;
 import com.project.assetory.analysis.exception.StockEventNotFoundException;
+import com.project.assetory.analysis.naver.NaverNewsText;
 import com.project.assetory.analysis.repository.EventSourceRepository;
 import com.project.assetory.analysis.repository.UserMarketEventRepository;
 import com.project.assetory.market.config.MarketCloseProperties;
@@ -67,7 +68,9 @@ public class StockEventDetailQueryService {
                 .filter(s -> s.getSourceType() == SourceType.NEWS)
                 .map(s -> new Timed(s, s.getPublishedAt() == null ? null : s.getPublishedAt().toLocalDate()))
                 .sorted(TIMELINE)
-                .map(t -> new StockEventDetailResponse.News(t.source().getTitle(), t.source().getSnippet(),
+                // 표시 정리는 응답에서 원문에 1회만 — DB 원문은 그대로 둔다 (작업 8, NaverNewsText)
+                .map(t -> new StockEventDetailResponse.News(NaverNewsText.plain(t.source().getTitle()),
+                        NaverNewsText.plain(t.source().getSnippet()),
                         t.source().getSourceName(), t.date(), t.source().getPublishedAt(), t.source().getUrl(),
                         afterClose(t, date, closeTime)))
                 .toList();

@@ -104,7 +104,6 @@ assetory:
     # 시세 호출 실패가 연속 이 횟수면 남은 종목 호출을 멈춘다 (서킷 브레이커 대신)
     max-consecutive-failures: ${ASSETORY_MARKET_MAX_CONSECUTIVE_FAILURES:5}
     # 장 마감 지연일(수능일 — 정규장 1시간 순연, 16:30 마감). 콤마 구분. 이 날은 아래 지연 가드를 쓰고 16:00 배치는 건너뛴다
-    # TODO(01-§14 신규 제안): 2027학년도 수능 2026-11-19 확정, 그날 증시 매매시간은 KRX 공지로 확인 필요
     late-close-dates: ${ASSETORY_MARKET_LATE_CLOSE_DATES:2026-11-19}
     # 장 마감 지연일의 가드 — 16:30 마감 + 여유 10분
     late-close-guard-time: ${ASSETORY_MARKET_LATE_CLOSE_GUARD_TIME:16:40}
@@ -148,14 +147,40 @@ assetory:
     # 원인 분석 상세(S-04)의 지난 이벤트 최대 건수 — 같은 사용자 · 같은 종목, 최신순, 소급 포함 (Q-9, ANL-10)
     # TODO(Q-9): 문서에 값 없음 — 기본 5는 제안값, S-04 화면 확인 후 조정
     past-events-max: ${ASSETORY_ANALYSIS_PAST_EVENTS_MAX:5}
+    # 원인 요약 (작업 2) — LLM 응답을 받을 때마다 시도 횟수 +1, 이 상한에 닿은 FAILED는 다시 요약하지 않는다(04 FR-CA-14)
+    summary:
+      max-attempts: ${ASSETORY_ANALYSIS_SUMMARY_MAX_ATTEMPTS:3}
+      # 요약 입력 공시 최대 건수 (작업 3, D5) — 당일 공시를 먼저 채우고 남는 자리에 전날 공시, 출력은 날짜순
+      max-disclosures: ${ASSETORY_ANALYSIS_SUMMARY_MAX_DISCLOSURES:10}
     # PENDING 분석 재시도 (Q-6, ANL-7) — 생성 후 window 안, |변동률| 큰 순 · 1회 max-per-run건을 기존 근거 수집 경로로 다시 수집
-    # 재시도 횟수 컬럼이 없어 시간 창이 상한이다(기본 24시간 ÷ 30분 = 최대 48회). 창이 지난 PENDING은 그대로 둔다(NO_EVIDENCE로 바꾸지 않음)
+    # 같은 실행에서 요약 단계(작업 7, AI-5)도 돈다 — 대상 COLLECTING · 재시도 FAILED, max-per-run은 수집 · 요약 단계마다 따로 센다
+    # 수집 재시도의 상한은 시간 창이다(기본 24시간 ÷ 30분 = 최대 48회). 창이 지난 PENDING은 실행 첫 단계에서 FAILED로 종결한다(작업 2 — NO_EVIDENCE가 아님)
     # 켜짐 기본값은 일일 배치 설정을 따른다(잠정 종가 보정과 같은 방식) — 재시도만 끄려면 ASSETORY_ANALYSIS_RETRY_ENABLED=false
     retry:
       enabled: ${ASSETORY_ANALYSIS_RETRY_ENABLED:${assetory.sync.batch.enabled:false}}
       cron: ${ASSETORY_ANALYSIS_RETRY_CRON:0 */30 * * * *}
       window: ${ASSETORY_ANALYSIS_RETRY_WINDOW:24h}
       max-per-run: ${ASSETORY_ANALYSIS_RETRY_MAX_PER_RUN:50}
+  # 사용자 알림 (작업 14) — 지금은 웹 안 알림만(웹 푸시는 다음 추가 개발). 개별 상한 3 · 묶음은 detection_rules 값을 읽는다
+  notification:
+    # 분석 알림 상한(D2) — 감지 시각 + 이 시간이 지나면 분석이 끝나지 않아도 "근거 확인 중"으로 알림을 만든다
+    ready-timeout: ${ASSETORY_NOTIFICATION_READY_TIMEOUT:60m}
+    # 알림 센터 조회 기간(일) · 최대 건수(페이지 없음). 알림 생성도 이 기간 안의 이벤트만 본다
+    list-days: ${ASSETORY_NOTIFICATION_LIST_DAYS:30}
+    list-max: ${ASSETORY_NOTIFICATION_LIST_MAX:100}
+    # 놓친 이벤트(D8) — 읽지 않은 개별 알림 중 최근 기록 날짜 N개 안의 이벤트
+    missed-record-days: ${ASSETORY_NOTIFICATION_MISSED_RECORD_DAYS:2}
+  # 개발자 운영 알림 (작업 14 Phase 5, 05 §3.4) — 디스코드 웹훅. 사용자 채널이 아니다. URL이 비면 꺼진다(로컬 · 테스트 기본)
+  # 지점: 일일 배치 중단 · 외부 API 장애(시세 수집 중단 · CODEF 전부 실패 · 같은 소스 연속 실패) · 재시도 실행 요약 중단 · LLM 전역 예산 소진
+  ops:
+    discord:
+      webhook-url: ${ASSETORY_OPS_DISCORD_WEBHOOK_URL:}
+      connect-timeout: ${ASSETORY_OPS_DISCORD_CONNECT_TIMEOUT:3s}
+      read-timeout: ${ASSETORY_OPS_DISCORD_READ_TIMEOUT:5s}
+    # 같은 종류는 이 시간 안에 1번만(메모리 — 재기동하면 초기화)
+    suppress: ${ASSETORY_OPS_SUPPRESS:1h}
+    # 같은 소스(DART · 네이버) 수집 오류가 재시도 실행 N회 연속이면 외부 API 장애로 보낸다
+    consecutive-failures: ${ASSETORY_OPS_CONSECUTIVE_FAILURES:3}
   # LLM (FR-AI-01 — 원인 요약 · 목표 코멘트 · 월간 총평) — OpenAI Chat Completions를 RestClient로 직접 호출 (Q-5)
   # 키 · 모델은 환경변수로만. 비어 있어도 기동되고 호출 시 요청 없이 CONFIG_MISSING. 호출 안에서는 재시도하지 않는다
   ai:
@@ -171,6 +196,16 @@ assetory:
       # 외부 API 타임아웃 10초 (AGENTS 9장, NFR-PF-05)
       connect-timeout: ${ASSETORY_AI_OPENAI_CONNECT_TIMEOUT:10s}
       read-timeout: ${ASSETORY_AI_OPENAI_READ_TIMEOUT:10s}
+    # LLM 호출 상한 (AI-4, 01 §7.1 · 04 FR-AI-02 · 08) — Redis Lua로 확인 · 차감을 한 번에. 막히면 증가하지 않고, Redis 장애면 호출하지 않는다
+    quota:
+      # 사용자당 신규 원인 요약(LLM 호출) 일 건수 — 공유 분석 1건은 차감 대상 1명만(01 §7.1)
+      cause-daily-per-user: ${ASSETORY_AI_QUOTA_CAUSE_DAILY_PER_USER:10}
+      # TODO(01-§14 #21) 전역 예산 — 모든 용도(원인 요약 · 목표 코멘트 · 월간 총평) 합. 운영 지표로 조정
+      # 가정: 소형 모델(입력 $0.15 · 출력 $0.60 / 100만 토큰), 1회 입력 약 1,500 + 출력 300토큰(max-output-tokens) → 1회 약 $0.0004
+      # 월 3,000회 ≈ $1.2, 일 200회 ≈ $0.08. 일 200 × 30 > 3,000이라 평소엔 월 상한이 먼저 걸린다(일 상한은 급증일 방어)
+      # 모델 · 단가 확정 후, 매월 1일 월간 총평 몰림(사용자 수)을 보고 다시 정한다
+      global-daily: ${ASSETORY_AI_QUOTA_GLOBAL_DAILY:200}
+      global-monthly: ${ASSETORY_AI_QUOTA_GLOBAL_MONTHLY:3000}
     # LLM 출력 금지 패턴 (AI-3, Q-7) — 규칙마다 정규식 목록. 하나라도 찾으면 요약을 버리고 분석은 FAILED (AGENTS 5-D)
     # 입력 공시 제목 · 종목명은 가린 뒤 검사한다. 문맥이 아니라 형태로 잡는다 — SOLICIT은 "매수" 단어가 아니라 권유형만
     # 작은따옴표 문자열이라 백슬래시를 그대로 쓴다. 잘못된 정규식이면 기동 실패
