@@ -1,0 +1,1452 @@
+{
+  "repository": "C:/Users/rudxo/intelliJ/assetory",
+  "branch": "feature/analysis-notification",
+  "commit": "1a8eb60b19b5b5f040c2c7a6862a1f2335d9f1a2",
+  "date_kst": "2026-12-01",
+  "commands": [
+    {
+      "cwd": "backend",
+      "command": ".\\gradlew.bat cleanTest test --continue --console=plain",
+      "exit_code": 0,
+      "duration": "15m 21s",
+      "result": "BUILD SUCCESSFUL",
+      "reports": "backend/build/test-results/test/TEST-*.xml"
+    },
+    {
+      "cwd": "backend",
+      "command": ".\\gradlew.bat build --console=plain",
+      "exit_code": 0,
+      "duration": "1m 14s",
+      "result": "BUILD SUCCESSFUL; test UP-TO-DATE",
+      "environment_retry": "Initial wrapper lock file permission denied; rerun with elevated permission."
+    },
+    {
+      "cwd": "frontend",
+      "command": "npm run lint -- --deny-warnings",
+      "exit_code": 0
+    },
+    {
+      "cwd": "frontend",
+      "command": "npm run typecheck",
+      "exit_code": 0
+    },
+    {
+      "cwd": "frontend",
+      "command": "npm run build",
+      "exit_code": 0,
+      "warning": "JS chunk 740.95 kB, gzip 224.38 kB; >500 kB warning"
+    }
+  ],
+  "summary": {
+    "단위 테스트": {
+      "tests": 774,
+      "passed": 774,
+      "failed": 0,
+      "skipped": 0
+    },
+    "통합 테스트": {
+      "tests": 730,
+      "passed": 730,
+      "failed": 0,
+      "skipped": 0
+    },
+    "시스템 테스트": {
+      "tests": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "totals": {
+    "tests": 1517,
+    "passed": 1517,
+    "failed": 0,
+    "skipped": 0
+  },
+  "suites": 188,
+  "outer_classes": 147,
+  "not_run": [
+    "kisLiveTest",
+    "evidenceLiveTest",
+    "llmLiveTest",
+    "frontend functional automation (not configured)",
+    "new manual browser demo"
+  ],
+  "shutdown_log_note": "After tests, Hibernate SchemaDropper HHH000478 foreign-key drop errors appeared during shared test context shutdown; exit code remained 0 and all testcase failures/errors were 0. Root cause not established in this read-only audit.",
+  "source_links": [
+    {
+      "path": "frontend/src/pages/signup/SignupPage.tsx",
+      "symbol": "SignupPage",
+      "line": 61
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/service/EmailVerificationService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/signup/SignupPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/service/AuthService.java",
+      "symbol": "signup",
+      "line": 35
+    },
+    {
+      "path": "frontend/src/features/auth/session.ts",
+      "symbol": "refreshSession",
+      "line": 12
+    },
+    {
+      "path": "frontend/src/shared/api/client.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/service/AuthService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/service/RedisTokenService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/auth/session.ts",
+      "symbol": "signOutSession",
+      "line": 37
+    },
+    {
+      "path": "frontend/src/pages/passwordReset/PasswordResetPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/service/PasswordResetService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/mail/AuthMailConfig.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/mail/SmtpAuthMailSender.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/FakeInfraConfig.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/onboarding/OnboardingPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/signup/SignupPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/auth/controller/AuthController.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/connect/api.ts",
+      "symbol": "fetchInstitutions",
+      "line": 60
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/InstitutionQueryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/connect/ConnectForm.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/controller/ConnectController.java",
+      "symbol": "connectAccount",
+      "line": 46
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/ConnectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/connect/ConnectionList.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/ConnectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/event/InitialSyncListener.java",
+      "symbol": "onLinked",
+      "line": 39
+    },
+    {
+      "path": "frontend/src/features/connect/queries.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/StockSyncService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/codef/stock/StockAssetParser.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/asset/service/AssetQueryService.java",
+      "symbol": "getOverview",
+      "line": 44
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/asset/controller/AssetController.java",
+      "symbol": "getAssets",
+      "line": 30
+    },
+    {
+      "path": "frontend/src/features/connect/StockRefreshPanel.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/StockRefreshService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/manualAsset/ManualAssetForm.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/asset/dto/ManualAssetRequest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/asset/service/ManualAssetService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/manualAsset/ManualAssetSection.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/asset/service/ManualAssetService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/event/InitialSyncListener.java",
+      "symbol": "onLinked",
+      "line": 39
+    },
+    {
+      "path": "frontend/src/features/connect/api.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/connect/ConnectionList.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/StockSyncService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/market/service/StockPriceCollectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/market/kis/KisApiClient.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/market/service/MacroIndicatorCollectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/market/ecos/EcosApiClient.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/event/InitialSyncListener.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/market/service/StockPriceBackfillService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/stockDetail/StockDetailPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/connect/service/StockSyncBatchScheduler.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/DailyAssetBatchService.java",
+      "symbol": "run",
+      "line": 152
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/domain/SnapshotJudge.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/SnapshotSaveService.java",
+      "symbol": "save",
+      "line": 65
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/SnapshotRevaluationScheduler.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/SnapshotRevaluationService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/asset/AssetSummary.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/AssetChangeQueryService.java",
+      "symbol": "getChanges",
+      "line": 38
+    },
+    {
+      "path": "frontend/src/features/asset/AssetTrendChart.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/AssetTrendQueryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/asset/AssetComposition.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/asset/HoldingList.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/PortfolioQueryService.java",
+      "symbol": "getPortfolio",
+      "line": 62
+    },
+    {
+      "path": "frontend/src/features/changeCards/select.ts",
+      "symbol": "selectCards",
+      "line": 221
+    },
+    {
+      "path": "frontend/src/features/changeCards/useChangeCards.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/records/RecordsPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/asset/RecordDetail.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/SnapshotRecordQueryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/asset/NoRecordsNotice.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/snapshot/service/SnapshotRecordQueryService.java",
+      "symbol": "getDetail",
+      "line": 78
+    },
+    {
+      "path": "frontend/src/pages/stockDetail/StockDetailPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/notificationSettings/NotificationSettingsPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/detection/service/DetectionSettingService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/detection/service/StockChangeDetectionService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/detection/domain/StockEventCalculator.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/repository/StockEventAnalysisRepository.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/domain/UserMarketEvent.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/EvidenceCollectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/detection/service/StockEventBackfillService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/PastEvents.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/dart/DartDisclosureCollector.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/EvidenceLists.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/naver/NaverNewsSelector.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/naver/NaverNewsText.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/EvidenceLists.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/NewsEvidenceRetentionService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/NewsEvidenceRetentionJob.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/domain/EvidenceStatusCalculator.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/MarketComparison.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/summary/CauseSummaryService.java",
+      "symbol": "summarize",
+      "line": 99
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/summary/CauseSummaryPromptBuilder.java",
+      "symbol": "build",
+      "line": 57
+    },
+    {
+      "path": "frontend/src/features/analysis/status.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/SummaryBlock.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/EvidenceCollectService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/ai/quota/LlmQuotaService.java",
+      "symbol": "acquireCause",
+      "line": 80
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/summary/CauseSummaryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/DailyAnalysisService.java",
+      "symbol": "run",
+      "line": 62
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/EvidenceRetryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/EvidenceRetryScheduler.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/analysis/AnalysisPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/analysis/api.ts",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/analysis/service/StockEventDetailQueryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/domain/NotificationReadiness.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/service/NotificationCreateService.java",
+      "symbol": "run",
+      "line": 129
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/domain/NotificationPlan.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/service/NotificationCreateService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/pages/notifications/NotificationsPage.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "frontend/src/features/notification/UnreadBadge.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/service/NotificationQueryService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/notification/service/NotificationQueryService.java",
+      "symbol": "missedEvents",
+      "line": 70
+    },
+    {
+      "path": "frontend/src/features/changeCards/ChangeCards.tsx",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/ops/service/OpsAlertService.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/ops/discord/DiscordWebhookClient.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/global/crypto/AesEncryptionUtil.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/global/security/SecurityConfig.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/global/security/SecurityConfig.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/ai/openai/OpenAiMetrics.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/global/exception/GlobalExceptionHandler.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/main/java/com/project/assetory/global/config/OpenApiConfig.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/FakeAssetoryApplication.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/DemoDataSeeder.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/DemoSummarySeeder.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/AesEncryptionUtilTest.java",
+      "symbol": "sameInput_producesDifferentCiphertext",
+      "line": 31
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/AuthIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/ConnectIntegrationTest.java",
+      "symbol": "codefFailure_rawMessageNotLogged",
+      "line": 197
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/e2e/EvidenceE2eTest.java",
+      "symbol": "noKeyLeak",
+      "line": 223
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/openai/OpenAiApiClientTest.java",
+      "symbol": "noSecretsInLogs",
+      "line": 219
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/config/ActuatorIntegrationTest.java",
+      "symbol": "apiPort_noActuator",
+      "line": 46
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/StockEventDetailApiIntegrationTest.java",
+      "symbol": "noExternalClientDependency",
+      "line": 326
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/AuthIntegrationTest.java",
+      "symbol": "signup_passwordMaxLength",
+      "line": 59
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/AuthIntegrationTest.java",
+      "symbol": "refresh_reuseRevokesAll",
+      "line": 138
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/service/RedisTokenServiceTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/EmailVerificationIntegrationTest.java",
+      "symbol": "tooManyAttempts",
+      "line": 76
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/PasswordResetIntegrationTest.java",
+      "symbol": "sameResponseRegardlessOfAccount",
+      "line": 30
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/security/JwtUtilTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/HashUtilTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/MaskingUtilTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/auth/mail/AuthMailConfigTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/InstitutionApiIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/service/InstitutionQueryServiceTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/InstitutionSeedTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/ConnectIntegrationTest.java",
+      "symbol": "connect_storesEncryptedConnectedId",
+      "line": 61
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/codef/stock/StockAssetParserTest.java",
+      "symbol": "missingRequiredItemField",
+      "line": 97
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/codef/CodefErrorClassifierTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/StockSyncIntegrationTest.java",
+      "symbol": "missingDepositFailsWithoutPartialUpdate",
+      "line": 234
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/StockRefreshAndBatchIntegrationTest.java",
+      "symbol": "refreshDuringCooldown",
+      "line": 94
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/DailyAssetBatchIntegrationTest.java",
+      "symbol": "manualRefresh_noSnapshot",
+      "line": 650
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/InitialSyncIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/connect/InitialSyncBackfillIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/BackfillEvidenceCollectIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/asset/AssetIntegrationTest.java",
+      "symbol": "otherUserCannotModify",
+      "line": 164
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/SnapshotJudgeTest.java",
+      "symbol": "accountFailed_noManual_failed",
+      "line": 103
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/SnapshotJudgeTest.java",
+      "symbol": "sameTickerTwoAccounts_separate",
+      "line": 513
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/SnapshotSaveServiceIntegrationTest.java",
+      "symbol": "dayChange_skipsNonComplete",
+      "line": 114
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/service/TradingDayServiceTest.java",
+      "symbol": "apiFailure_unknown",
+      "line": 92
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/DailyAssetBatchIntegrationTest.java",
+      "symbol": "lateCloseTrigger_lateDay_records",
+      "line": 345
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/kis/KisApiClientTest.java",
+      "symbol": "rateLimit_retriesThenFails",
+      "line": 151
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/kis/KisTokenManagerTest.java",
+      "symbol": "concurrent_issueOnce",
+      "line": 80
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/kis/KisIndexDailyTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/service/StockPriceCollectServiceIntegrationTest.java",
+      "symbol": "consecutiveFailures_abort",
+      "line": 231
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/service/StockPriceBackfillServiceIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/service/StockMarketResolverTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/MacroIndicatorEcosCollectIntegrationTest.java",
+      "symbol": "ecosKeyError_indexesSaved",
+      "line": 70
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/MacroIndicatorCollectServiceIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/domain/IndicatorSeriesTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/ecos/EcosResponseParserTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/SnapshotRevaluationServiceIntegrationTest.java",
+      "symbol": "revaluesRecordWithConfirmedClose",
+      "line": 164
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/SnapshotRevaluatorTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/market/service/ClosePriceConfirmIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/AssetChangeCalculatorTest.java",
+      "symbol": "monthTarget",
+      "line": 41
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/PortfolioCalculatorTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/SnapshotRecordCalculatorTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/domain/TrendPeriodTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/AssetChangeQueryServiceIntegrationTest.java",
+      "symbol": "yearComparison_queryCount",
+      "line": 231
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/AssetTrendQueryServiceIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/PortfolioQueryServiceIntegrationTest.java",
+      "symbol": "queryCount",
+      "line": 300
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/SnapshotMonthQueryIntegrationTest.java",
+      "symbol": "mixedMonth",
+      "line": 95
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/service/SnapshotDetailQueryIntegrationTest.java",
+      "symbol": "partialDay",
+      "line": 198
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/snapshot/SnapshotApiIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/DetectionSettingApiIntegrationTest.java",
+      "symbol": "outOfRange_badRequestWithRange",
+      "line": 117
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/service/DetectionSettingServiceIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/domain/StockDetectionSettingTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/domain/StockEventCalculatorTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/domain/DetectionEventKeyTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/service/StockChangeDetectionServiceIntegrationTest.java",
+      "symbol": "twoUsers_sharedAnalysis",
+      "line": 197
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/StockEventAnalysisRepositoryIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/detection/service/StockEventBackfillServiceIntegrationTest.java",
+      "symbol": "storedValues",
+      "line": 121
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/user/UserSettingsServiceIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/dart/DartCorpCodeParserTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/dart/DartDisclosureCollectorIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/evidence/EvidenceSanitizerTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/naver/NaverNewsTextTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/naver/NaverNewsSelectorTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/NewsEvidenceRetentionIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/EvidenceCollectServiceIntegrationTest.java",
+      "symbol": "oneCollectorFails_othersSaved",
+      "line": 152
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/domain/EvidenceStatusCalculatorTest.java",
+      "symbol": "boundaries",
+      "line": 53
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/domain/AfterCloseCalculatorTest.java",
+      "symbol": "sameDayWithTime",
+      "line": 21
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/domain/StockEventAnalysisTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/domain/UserMarketEventTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummaryPromptBuilderTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummaryGuardConsistencyTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummaryInputTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummarySystemPromptTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/openai/OpenAiApiClientTest.java",
+      "symbol": "failureStatus",
+      "line": 136
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/openai/OpenAiResponseParserTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/guard/LlmOutputGuardTest.java",
+      "symbol": "normalSummary",
+      "line": 236
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/guard/OutputGuardMetricsTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/quota/LlmQuotaServiceIntegrationTest.java",
+      "symbol": "concurrent",
+      "line": 177
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/quota/LlmQuotaServiceTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummaryServiceIntegrationTest.java",
+      "symbol": "collectingToAnalyzed",
+      "line": 129
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/summary/CauseSummaryServiceTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/EvidenceRetryServiceIntegrationTest.java",
+      "symbol": "collectThenSummarizeInSameRun",
+      "line": 364
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/domain/AnalysisPriorityTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/StockEventDetailApiIntegrationTest.java",
+      "symbol": "noUsageExposure",
+      "line": 307
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/PastEventsQueryIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/notification/domain/NotificationReadinessTest.java",
+      "symbol": "intermediateStates",
+      "line": 45
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/notification/domain/NotificationPlanTest.java",
+      "symbol": "five",
+      "line": 35
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/notification/domain/NotificationTemplatesTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/notification/NotificationCreateServiceIntegrationTest.java",
+      "symbol": "concurrentRuns",
+      "line": 178
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/notification/NotificationApiIntegrationTest.java",
+      "symbol": "readOne",
+      "line": 148
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ops/OpsAlertServiceTest.java",
+      "symbol": "suppression",
+      "line": 95
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ops/DiscordWebhookClientTest.java",
+      "symbol": "postsJson",
+      "line": 83
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/AesEncryptionUtilTest.java",
+      "symbol": "tamperedIv_fails",
+      "line": 62
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/AesEncryptConverterTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/crypto/AesKeyStartupTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/config/ActuatorIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/config/SwaggerIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/config/SwaggerDisabledIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/global/config/AppTimeZoneTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/e2e/FakeOpenAiServerTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/e2e/FakeEvidenceServersTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/DemoSummarySeederIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/fake/FakeOpenAiConfigTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/e2e/DailyAssetE2eTest.java",
+      "symbol": "e1_normalDay_e2_rerun",
+      "line": 179
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/e2e/EvidenceE2eTest.java",
+      "symbol": "corpCodeZip_overHttp",
+      "line": 118
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/ai/AiPackageDependencyTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/StockEventAnalysisSummaryQueryIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    },
+    {
+      "path": "backend/src/test/java/com/project/assetory/analysis/StockEventAnalysisRetryQueryIntegrationTest.java",
+      "symbol": null,
+      "line": 1
+    }
+  ],
+  "junit_sha256": {
+    "TEST-com.project.assetory.ai.AiPackageDependencyTest.xml": "6985924efe353089c12f3f7dbd22ccff2edc0a2a4d809588c38b28c3201caaee",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest$Causal.xml": "89ef563969ff96bb7b42cacac05cc66bcf2fd36ba039d0c13c876762ffec2fd8",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest$Forecast.xml": "94e3ed686e4dd0b6ec22a3090a5dd5949bac2677793e823bea4a32885087033a",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest$Masking.xml": "5599f2776bd22b56a98dd6628e51b3a4eecab0e06fb1b0036efbbbd8b390c4aa",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest$Numbers.xml": "bf94df3aeae800844b1f83152a53310c0e7173ce5897f062ca04a2d57442c80b",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest$Solicit.xml": "a67af884228467293c3e6128563936f4d4560c1bc9748233e92e6d6ad9c5d3a3",
+    "TEST-com.project.assetory.ai.guard.LlmOutputGuardTest.xml": "8dee3383166a4bdbf490e26e5dcaf841a6fd7f93aae687969ae2151da3e0767d",
+    "TEST-com.project.assetory.ai.guard.OutputGuardConfigTest.xml": "3b7319514be8dfba743370558b6560e48ea34916b1e9df68284ff3e405f018ae",
+    "TEST-com.project.assetory.ai.guard.OutputGuardMetricsTest.xml": "fbb180f120fef58ef31464e8284b074309098b86449278569b7bf06b5ad09112",
+    "TEST-com.project.assetory.ai.openai.OpenAiApiClientTest.xml": "3493a31fee39ea1a6a96eaa17740b2d5396ecc161bd27e3f0b788118a7277ddb",
+    "TEST-com.project.assetory.ai.openai.OpenAiConfigTest.xml": "865685fc5b4ddc86d7b71a1fdf3d98bfa97c191ba06df0d0b56f482a74301986",
+    "TEST-com.project.assetory.ai.openai.OpenAiErrorTypeTest.xml": "148fb6551832bf46f4ba3a21db4181365d13289cc18075aa7ff5f22d3d6db7a6",
+    "TEST-com.project.assetory.ai.openai.OpenAiResponseParserTest.xml": "38e3153307678b2584eb2731277f107303e374d2574a636a1e76fd9fa3941842",
+    "TEST-com.project.assetory.ai.quota.LlmQuotaPropertiesTest.xml": "89727bd936b1fec4b2d4391f539f4bbafd92df08e2a03a29391d9c860b554967",
+    "TEST-com.project.assetory.ai.quota.LlmQuotaServiceIntegrationTest.xml": "de7672e359bc5e371cab3ab9c125387feb88adb5c7031a2732c8c3b722d44db6",
+    "TEST-com.project.assetory.ai.quota.LlmQuotaServiceTest.xml": "254ddb394f57951af0c9dd6d22ce4a661c9160a30b9e820244c31e65e04123c4",
+    "TEST-com.project.assetory.analysis.BackfillEvidenceCollectIntegrationTest.xml": "a71dc98a10eb2dd7f68d24facee7b0ccdd8cf21f8169babdb76ad70cdfb071a9",
+    "TEST-com.project.assetory.analysis.config.AnalysisConfigTest.xml": "7c64728f13a3c29b86702937279c6ed7b3750dead33b77047bb36e32e576c9ed",
+    "TEST-com.project.assetory.analysis.config.EvidenceConfigTest.xml": "d83aded5f0440259ed791d006aa559fd61f6d3e6bbe3ede0e1bd499950a39cd4",
+    "TEST-com.project.assetory.analysis.config.NewsRetentionConfigTest.xml": "d42e8a2923d093fd5a6385276ccd95ec13369b8f66ff1d3183eb54df3665d5fe",
+    "TEST-com.project.assetory.analysis.dart.DartApiClientTest.xml": "065383ee3d40910b5d85dc11e6feec3670a6f046c41d9231222bd8ff6eacac10",
+    "TEST-com.project.assetory.analysis.dart.DartConfigTest.xml": "1643a97b802fc850fbc6a86f7f67c93b232c65c22caadbc9adddb102dfce8df3",
+    "TEST-com.project.assetory.analysis.dart.DartCorpCodeCacheTest.xml": "53c4db807e2e0c553328c79d39637c22740c8cfab092213aa64071a198040f86",
+    "TEST-com.project.assetory.analysis.dart.DartCorpCodeParserTest.xml": "42441d6c3f7c3406f7e0b61777e3ba0cb2b8cc66a2e82599e902474d65d47002",
+    "TEST-com.project.assetory.analysis.dart.DartDisclosureCollectorIntegrationTest.xml": "c0f34590b03cb191fb969eb285e8fb6598ee4b085aeb4b21b75d3f6d664f58ed",
+    "TEST-com.project.assetory.analysis.dart.DartEvidenceMapperTest.xml": "539fd2c6082fb9bea71448f02b8a46f8a0f0ed81e98865a89a9de596ae85bb98",
+    "TEST-com.project.assetory.analysis.dart.DartListParserTest.xml": "9daffa28acf5ce116b7cfee7b32768ff9314efcf0f8a6572c071661571dcc629",
+    "TEST-com.project.assetory.analysis.dart.DartReceiptNoTest.xml": "fb88cab5e91c762f43374e3d5e12e29e353274418c74d1f3cd1c71f8f0b3b08e",
+    "TEST-com.project.assetory.analysis.domain.AfterCloseCalculatorTest.xml": "cc03eca6de152a987cab652f06c239923b0d2df9a1677fc5b547ceacb8e1e0db",
+    "TEST-com.project.assetory.analysis.domain.AnalysisPriorityTest.xml": "8912096a930a4d7173f6e4ae4bcce0b18091256c74b8816dbfec04124b5c95e6",
+    "TEST-com.project.assetory.analysis.domain.BackfillCollectSelectorTest.xml": "9b67d2f3672b1165f177fd6e26c0406c202eaac422408eb057c609ebcee48dd5",
+    "TEST-com.project.assetory.analysis.domain.DirectionTest.xml": "394c12bdb50f76285e9fa1f62c06f3e04bb88cf4dbe3cf76d4d2a5fa9ec49eb4",
+    "TEST-com.project.assetory.analysis.domain.EvidenceStatusCalculatorTest.xml": "e8c7bc67a637b07530f91c53784d45ba5c3834113f2adc40f9c47416da544a32",
+    "TEST-com.project.assetory.analysis.domain.SourceTypeTest.xml": "23cedd54512d5d0789fdba4cbd92de0932870815c548e862463e1b9166ab8454",
+    "TEST-com.project.assetory.analysis.domain.StockEventAnalysisTest.xml": "9ed2a5e3fa268d1179dede3b66d016ea750bceeafcce72d4422376250d69b428",
+    "TEST-com.project.assetory.analysis.domain.UserMarketEventTest.xml": "6f6ad076223e0c062eea650a9ef9c53e69f2daa5856957b81f6fb90d7b3e349d",
+    "TEST-com.project.assetory.analysis.EventSourceRepositoryIntegrationTest.xml": "cc2b8e694329e3da5bbdfa5c3fe18d37a889798414d779cc8b82d6a7e0e657a3",
+    "TEST-com.project.assetory.analysis.evidence.EvidenceSanitizerTest.xml": "5e9664bd019189592b7c7bb54e33ee6d31c09a2db879e4e8c0fcb173f26f3472",
+    "TEST-com.project.assetory.analysis.EvidenceCollectorsIntegrationTest.xml": "f837bc14a41c1c5c7047c0641c76e02cd31cf5b7d458cf6094d18edb430e50cd",
+    "TEST-com.project.assetory.analysis.EvidenceCollectServiceIntegrationTest.xml": "36bdd864b1eca278e320c59bbf422c07e2f09db40fe0be730b0ae21a4590a88b",
+    "TEST-com.project.assetory.analysis.EvidenceRetrySchedulerConditionTest.xml": "4d41321e6bb04651d213cd80f0189bed9e138e46da5b07e36f98460bdc5ba0d4",
+    "TEST-com.project.assetory.analysis.EvidenceRetryServiceIntegrationTest.xml": "af4d7a45c5ced22316536dc6d74562b73e8b1fa79d6bf6fb2c71a763fb3ed259",
+    "TEST-com.project.assetory.analysis.naver.NaverConfigTest.xml": "c1a66632bf71cc074f3936407dff5d416b11091528312451d3b956aa39488ca6",
+    "TEST-com.project.assetory.analysis.naver.NaverNewsApiClientTest.xml": "67c98f289e0d40517dbef7277c367a6f0fd15adf7fd35ed494523242078046d4",
+    "TEST-com.project.assetory.analysis.naver.NaverNewsParserTest.xml": "ebab6210c9feb8c3decc264cf60dbd3eb6c4b54420e92ac935a0c17bfeecf60d",
+    "TEST-com.project.assetory.analysis.naver.NaverNewsSelectorTest.xml": "c47ed7d27fa3f5327611331f5840b7467ad8fd824f75d6bbe002554a436b276f",
+    "TEST-com.project.assetory.analysis.naver.NaverNewsTextTest.xml": "f584dbeff6c7e2d94c4af186909f142a54d1407c51c0cec628af8cab5fc10d45",
+    "TEST-com.project.assetory.analysis.naver.NaverPubDateTest.xml": "31b42762349051b800713d7ef3209553411f75b4585eb4a94aef5f377b672b01",
+    "TEST-com.project.assetory.analysis.NewsEvidenceRetentionIntegrationTest.xml": "710e0b7b1850ca10c32a75b0c3b9573ac96c4354278f6a3f881b04a5efe45868",
+    "TEST-com.project.assetory.analysis.PastEventsQueryIntegrationTest.xml": "0161bc87fd20571a1c3a2aa51c42a85e4c4c8e1a05a936ad62226b22fb42b9f5",
+    "TEST-com.project.assetory.analysis.StockEventAnalysisRepositoryIntegrationTest.xml": "6926d8f818d387055ac113a42be99426a27ab5f39d45e2d4546e710de6ae4f31",
+    "TEST-com.project.assetory.analysis.StockEventAnalysisRetryQueryIntegrationTest.xml": "4797a57ce746951ea8044c830ed9f850d4cfb6ace0eec3b4e8f14a7ba19b932f",
+    "TEST-com.project.assetory.analysis.StockEventAnalysisSummaryQueryIntegrationTest$Expire.xml": "ef9155a98800ec8403332bfe3ce50031a8810d9ffb81f1b998a08dbd4caeff28",
+    "TEST-com.project.assetory.analysis.StockEventAnalysisSummaryQueryIntegrationTest$Targets.xml": "da26be07fbb70a25bee97167255657f2424d6ff5685be61e1f5cb96f28700d33",
+    "TEST-com.project.assetory.analysis.StockEventDetailApiIntegrationTest.xml": "5556376520798112fde860d3d956d364429eca61def9a2282a76a5a588f90c59",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryGuardConsistencyTest.xml": "4a99b806455d1646d3e7f091d135848d0cfa376cba5d4b718dd644d13f341d4c",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryInputTest.xml": "96e705b77a26c1c6f0a7a28856566d767334d49e7e1a79f17307ea95ffc52876",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$ByDate.xml": "58874efb51619050e3bcbc08d07189448e6971416e7e2713b212d94ec7a6a102",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$Limit.xml": "bb9326cd5505bba039189a982a0af510662c91e2489d7f36eda091d64e94b3d2",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$NoInput.xml": "cde2692cfdeb4880a623334f5125dc655543ef169020e9e64af175c6e48e013e",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$Numbers.xml": "a4ad10801ff679ad5841468f95e9536123ed4e7a1f643b55edee553e28626369",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$Sanitize.xml": "39d3d9124f81259f88e3e78e89f91b729c8cc0065400ef102c2fb0937375bf4f",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest$Validation.xml": "68eac9de0e582557a66f820267444f4a8fb44a21c99c21489e4319dd3193747f",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryPromptBuilderTest.xml": "8a6b8f2f7a855a3deb3a7da8db26a122b1edea52f409b7314ab805ee93f5cbfa",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryServiceIntegrationTest$Concurrency.xml": "8bc5b9b16f95771234bcba956fd7fae9a91d60d3db723f9448e7ca1d8f56b6ff",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryServiceIntegrationTest$Failures.xml": "9caf2852f0681fa11c090af6da0169d1c53fdaca7e81dde7cbd2ff8deb5925e6",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryServiceIntegrationTest$Normal.xml": "b061a0cc7f0324879ab1d1f8c46d1e9dfe9f42a08f4f626292e50e1c8e694eb8",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryServiceIntegrationTest$Skips.xml": "32ec69dc83f9adac00f2c3cc4a3cc0fca123f1baf408f653dcadfc415add5023",
+    "TEST-com.project.assetory.analysis.summary.CauseSummaryServiceTest.xml": "dfe40f4e673b81901e3c9016b596396b09bf8472bc34e1e09b790597beb79382",
+    "TEST-com.project.assetory.analysis.summary.CauseSummarySystemPromptTest.xml": "6986396f78709553c8fa14cba77d93d046f1666e1f9e541b356b973f21790666",
+    "TEST-com.project.assetory.analysis.UserMarketEventRepositoryIntegrationTest.xml": "20fe61885ac17d350e42d641715c5804dba8d127f2d112eb18c566ccb3116089",
+    "TEST-com.project.assetory.analysis.UserMarketEventSummaryIntegrationTest$Candidates.xml": "5a9d49366b7bde8927666cf050b21a7b2bbf7a73824320b0fbab6b6456702c71",
+    "TEST-com.project.assetory.analysis.UserMarketEventSummaryIntegrationTest$MarkProvided.xml": "984652d3a08609f0f7a02b234533378b6751df836fca1549bc2cc8fc691bca27",
+    "TEST-com.project.assetory.analysis.UserMarketEventSummaryIntegrationTest$OnCreate.xml": "372935d24e07a81436c437a4c8070d44cf6ec0478a8fb465ce6833c9ba7303ab",
+    "TEST-com.project.assetory.asset.AssetIntegrationTest.xml": "f585a1d909e0c3cdf4fb9fce7544cbb543efa34c6eb17da01f080f929a2af4f7",
+    "TEST-com.project.assetory.AssetoryApplicationTests.xml": "f53a7cfd0bb1b3e1594a5455a5ab3b2046ab480f2eb5770363b28ea26aa65a73",
+    "TEST-com.project.assetory.auth.AuthIntegrationTest.xml": "2a7b68a8c98b0b39839aa8c4ab4c8cb58d4fe09ca9d36ddb08bb8d87689e9b8a",
+    "TEST-com.project.assetory.auth.EmailVerificationIntegrationTest.xml": "908eaaf629f4726d1ee6066c8a886e72d0ec8b40278ab94319272f5b1e539460",
+    "TEST-com.project.assetory.auth.mail.AuthMailConfigTest.xml": "9b9cf01f41280901556ac78975d82486ec2b975d98007261c9aa325fd1220fd9",
+    "TEST-com.project.assetory.auth.PasswordResetIntegrationTest.xml": "3247a0bc48cb6778be0603948ed309f1a6262155a3186217bdc6c3d6ef0e722e",
+    "TEST-com.project.assetory.auth.service.RedisTokenServiceTest.xml": "bd7081893e5a7da2e4623c55ddad0ef14fd64d9067d51a4bfb147a0a29fadd84",
+    "TEST-com.project.assetory.connect.codef.CodefErrorClassifierTest.xml": "00e940381bf39f8b9a56bcde2d354a5ad711127119c6e3778da069ec77027068",
+    "TEST-com.project.assetory.connect.codef.stock.StockAssetParserTest.xml": "a062ad695fab2f7256c804fd5d5ac4d582d30f9ce51c8aa1ddfa3de5ad87bb52",
+    "TEST-com.project.assetory.connect.ConnectIntegrationTest.xml": "af6741e1989043b8c3eb02d1a8fe072f4c8ad4fe8831327f237fb4d2016ad5f0",
+    "TEST-com.project.assetory.connect.InitialSyncBackfillIntegrationTest.xml": "07c7bcc5645dd72075b80cf305dc34c0d426862283e656866a256cc99fdc45af",
+    "TEST-com.project.assetory.connect.InitialSyncIntegrationTest.xml": "6ded3fa4325d7802c0cbb2a8a039e54345909c619da07af3b3d1972dbf3a11e3",
+    "TEST-com.project.assetory.connect.InstitutionApiIntegrationTest.xml": "05ae6dc5c80b365fb7ec206c3b544e63e4e2bb55effd7a34a8c6d8d784e63205",
+    "TEST-com.project.assetory.connect.InstitutionSeedTest.xml": "e079b9376e471569398d4140756f70769db5340ac616d93f11e803cbc4399275",
+    "TEST-com.project.assetory.connect.service.InstitutionQueryServiceTest.xml": "dd5a71568849231224485034a326377ce5d96c1c5d51382057862c282cd24cb2",
+    "TEST-com.project.assetory.connect.StockRefreshAndBatchIntegrationTest.xml": "778ac7e3683ea028801f2ad5151c0415d184d9eb194719678cbd5ecab45150b7",
+    "TEST-com.project.assetory.connect.StockSyncIntegrationTest.xml": "9e3a1c19ff1c3b79e090ff30066791d2c3965dfdb55e69b2a2f3297ed8f59401",
+    "TEST-com.project.assetory.detection.DetectionEventRepositoryIntegrationTest.xml": "bc6e11ea4fec5e9b1a98a79c5dea4dda8d035f6703bbeceb5e0bb802ffe286d7",
+    "TEST-com.project.assetory.detection.DetectionRuleSeedTest.xml": "f36db466ddde3354740c769b77f94f9a98630697e0b0dfa2838c675c73092d96",
+    "TEST-com.project.assetory.detection.DetectionSettingApiIntegrationTest.xml": "334b453823a7a4139b23f95ff7295d7ac9c480de8b6544242326781cecfadfac",
+    "TEST-com.project.assetory.detection.domain.DetectionEventKeyTest.xml": "79a69899adfde04ca8cf5025a75e84641e0adc0587ca3a16000305e418741dcd",
+    "TEST-com.project.assetory.detection.domain.DetectionRuleTest.xml": "23e0b107aacd7d0a2a77b95c99cfd2704c03b2a72cb314291eb4d39ee0037a60",
+    "TEST-com.project.assetory.detection.domain.StockDetectionSettingTest.xml": "53777dbfafa3c68c3f55245f1cf86157a985e9d2b4f36c0f3ed05b946960fa8e",
+    "TEST-com.project.assetory.detection.domain.StockEventCalculatorTest.xml": "031fcf33058e426c33b32090f37909fc3b50448ce970447645c066dd2f61915e",
+    "TEST-com.project.assetory.detection.service.DetectionSettingServiceIntegrationTest.xml": "09d6e1f6554bd6c5e71e500179de4918c990ef5f8951768c73be4379adfc15b4",
+    "TEST-com.project.assetory.detection.service.StockChangeDetectionServiceIntegrationTest.xml": "57ec184852b06dbbf8db73e09821f28797445d08f050e658a6755abec4a8392c",
+    "TEST-com.project.assetory.detection.service.StockEventBackfillServiceIntegrationTest.xml": "45c2deb3d4acb0c9fe0463b7524b55406bca4192893d7120743331c7977a212d",
+    "TEST-com.project.assetory.detection.UserDetectionSettingRepositoryIntegrationTest.xml": "6190aade9f9f72b3a33cb2d663abea662a87ea27dd98ef0d8e63df3eefb5885f",
+    "TEST-com.project.assetory.e2e.DailyAssetE2eTest.xml": "b40f12e76fd87852f580c4454e1185bcf9c922f311e7a2f0e899af99a2073c8f",
+    "TEST-com.project.assetory.e2e.EvidenceE2eTest.xml": "033e7ce86d46d8ce69ea8e5597f39e2f47ffd245bb82fcf2ad8b602f17a35d11",
+    "TEST-com.project.assetory.e2e.FakeEvidenceServersTest$Dart.xml": "5b4a1718946a419d39b4d8f11cff5daf90e281b10b32519b21faaf59fce7171c",
+    "TEST-com.project.assetory.e2e.FakeEvidenceServersTest$Ecos.xml": "d45e1b8b475ca66bb8ebbf03abfa1a5eefb5dc87de777ed19f4e49ad163d5f96",
+    "TEST-com.project.assetory.e2e.FakeEvidenceServersTest$Naver.xml": "c2f858f9d43c5b066bc7a27f2367daa15f445cc827549f4b56db47af10b42df7",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$Failures.xml": "396a182c1ad5c1c9b192889965c4097f225f9826405beadfb18b5a4750d7df6c",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$GuardConsistency.xml": "a1e1535866a94b5a229906a7e4db294b982f566013317b501a148d9110879ccd",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$Matching.xml": "d279a1d57005e0742a7f8160ccb427c4d6763099487bd905c2d50e80f3ca730d",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$Normal.xml": "1190ea06aad6c5bd83ca03611ec193c439f8024b68a9bf469e3e83d45db632e0",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$RequestShape.xml": "4262adbcd75863947980ee10ac499b27ae2f7a6603dc0027ec170bcf2f005b8c",
+    "TEST-com.project.assetory.e2e.FakeOpenAiServerTest$Slow.xml": "55cd3e6c57cc68fd2677e9326973b08c6c6eed32408414eebaa5f0ba31882f9d",
+    "TEST-com.project.assetory.fake.DemoScenarioTest$Dates.xml": "123c661554fc3e062b304806e6368017bfd6345391c3f7f12c40c31ebb5fa210",
+    "TEST-com.project.assetory.fake.DemoScenarioTest$Demo1Events.xml": "a60d6d0c4780942336e230754c9bd114181e820a709301241158a88faa25f215",
+    "TEST-com.project.assetory.fake.DemoScenarioTest$EvidenceDemo.xml": "a0fdb02ce8b48da47102db5e05b4e58971d08c6bb55054719c1351a37cc43cea",
+    "TEST-com.project.assetory.fake.DemoScenarioTest$Statuses.xml": "4fe4fcabcb649144ca36718d38106fdabc997f21f9431cd0e29e513ea7d27fe1",
+    "TEST-com.project.assetory.fake.DemoScenarioTest$Values.xml": "4bcbc306b9a4aaffbbca27381fd029007fc5520d88b1ca3b91792372d9b56785",
+    "TEST-com.project.assetory.fake.DemoScenarioTest.xml": "df4cbed156da74967335a547adf7b9de35c6e55301879032737f30cbd539c07d",
+    "TEST-com.project.assetory.fake.DemoSummarySeederIntegrationTest.xml": "4431eb6ee5165320cdad608ae29258b6120fdfbe13dbf0f4bb4d643ee95791d0",
+    "TEST-com.project.assetory.fake.FakeEvidenceConfigTest.xml": "58833d4f1e9a81f0078c04f003f75eaa6e0109bda18765ecfebb297318715ee9",
+    "TEST-com.project.assetory.fake.FakeOpenAiConfigTest.xml": "dd5fa05915e58ad0590d73aaa7c109cc13f04e86ffb683224c04a8587d5031b3",
+    "TEST-com.project.assetory.fake.FakeProfileIsolationTest.xml": "fdaf0da7780d438b8b5d4ecb5b74b98db3e7a5cb1bfdcb5a6c7cf6de36135c96",
+    "TEST-com.project.assetory.global.config.ActuatorIntegrationTest.xml": "e551296f5240c66e44547f2ae6ccae74260454137d7b54c6273e63215db168e2",
+    "TEST-com.project.assetory.global.config.AppTimeZoneTest.xml": "9e1c545b59088ec50396bf5edcfe2e233993b9488b43521efd78aaff155d39e7",
+    "TEST-com.project.assetory.global.config.SwaggerDisabledIntegrationTest.xml": "fdfbcbda243455816e358c7b2436161569da4e861122b00969f93f294c287212",
+    "TEST-com.project.assetory.global.config.SwaggerIntegrationTest.xml": "64b21c2bd5fc999792f91a0fc20650ccfab6f939b32543b4c296cf1a8419fa4b",
+    "TEST-com.project.assetory.global.crypto.AesEncryptConverterTest.xml": "dd2f0df6568076df3642d70a6cfcd22930063a9429376be4aebacaa9a5e1ad4f",
+    "TEST-com.project.assetory.global.crypto.AesEncryptionUtilTest.xml": "534b13cd58b9b1ecafde962be96ccfedd3bde548e4f26f94eef744a2a37f34a7",
+    "TEST-com.project.assetory.global.crypto.AesKeyStartupTest.xml": "0172369631e2b8f149417628ade709e7eca7a7b69c5331f2bed6934f3a5a6884",
+    "TEST-com.project.assetory.global.crypto.HashUtilTest.xml": "1b41b0676324196fecd2cfe2e30b95e3eb3582c146bdea627bbbb635c66617c7",
+    "TEST-com.project.assetory.global.crypto.MaskingUtilTest.xml": "37bc0fd956e5bffcf818bdb017ebd8485e6377708e544343da8a2492bbeefe11",
+    "TEST-com.project.assetory.global.security.JwtUtilTest.xml": "deb5447448ff4491770202faac5a4c6aa9e47817833cf38cd1a82694da3c708a",
+    "TEST-com.project.assetory.market.config.MacroIndicatorPropertiesTest.xml": "2544b8392f60993a219c4656f4175fe4ba6eb927d6e1353d2734d120b5cb8f85",
+    "TEST-com.project.assetory.market.config.MarketClosePropertiesTest.xml": "5214a019a1f91b95dfca68b7a57fe33a9aae274719592fe5e0bd12fea39cdb24",
+    "TEST-com.project.assetory.market.domain.IndicatorSeriesTest.xml": "ecb24b1b596d517ed05a8e216da680bc13d10624dbcebb49ff42a0c4f4ef1b61",
+    "TEST-com.project.assetory.market.ecos.EcosApiClientTest.xml": "5b64c29f52bb974f01f5cc96a93f52e69b3d6ef0b8311beb719801ce66194549",
+    "TEST-com.project.assetory.market.ecos.EcosConfigTest.xml": "1fecd1239b520b83a69d52c3815d76b39c550634584fc212c6b032a18706493c",
+    "TEST-com.project.assetory.market.ecos.EcosResponseParserTest.xml": "83b3fbabdb8da673b579f93a20b48958f74db451e6688babf284b279e87a55eb",
+    "TEST-com.project.assetory.market.kis.KisApiClientTest.xml": "c5566ba59118dfc1d3859383e0b772f414d62cd90c12c0bfa311b025e0ce99d5",
+    "TEST-com.project.assetory.market.kis.KisConfigTest.xml": "1a9489b23615d0b8335af8c8cab551a0c75b5bdc328922ce9455e3951c50d906",
+    "TEST-com.project.assetory.market.kis.KisIndexDailyTest.xml": "685a391d4b7305623c3d2e814c25d99ad308a0e36a3ceeda922507c4c84120e1",
+    "TEST-com.project.assetory.market.kis.KisMarketCodeTest.xml": "41e9fcecdec18b587afacc4d05ae537004dcbfee21eb8030b660907b55706142",
+    "TEST-com.project.assetory.market.kis.KisTokenManagerTest.xml": "1e2c3b59e5ba8deb367a17c982ad4e4d1112d29e90c27322defcbbe8e73aa5fa",
+    "TEST-com.project.assetory.market.MacroIndicatorCollectServiceIntegrationTest.xml": "adf6fa43ac2765ddda95218d8f188b277f1c4db97f83829eb12a5436e99fe81d",
+    "TEST-com.project.assetory.market.MacroIndicatorEcosCollectIntegrationTest.xml": "496b919c68b10912ab6e25d0237eb7377182619a65eb01d41bd6991813b316dd",
+    "TEST-com.project.assetory.market.MacroIndicatorRepositoryIntegrationTest.xml": "90a1dd73d6944e7e3cfa5b6c4ee6cd074d35a9aa5a233e362bda275d53431785",
+    "TEST-com.project.assetory.market.service.ClosePriceConfirmIntegrationTest.xml": "499f4fbc8dc6e16d103f9592b91d52c4646eeb46211bbca078c19d0d6b9abb99",
+    "TEST-com.project.assetory.market.service.StockMarketResolverTest.xml": "b8f0e354fffa1f6fd619c15daabc8e9cef2c4944588daba5a813982492dce0a4",
+    "TEST-com.project.assetory.market.service.StockPriceBackfillServiceIntegrationTest.xml": "2f659bb256efdef3d2d7cb7c46760fa2f51ca2ba10aa95b9fb3a325d0a1b6b13",
+    "TEST-com.project.assetory.market.service.StockPriceCollectServiceIntegrationTest.xml": "1be8d9811ba3eed26b1a8cd336a438d69aa17d56a61c5d61eca032b1dd9900f8",
+    "TEST-com.project.assetory.market.service.TradingDayServiceTest.xml": "b104d67e087f5b73c40674ebad8712a682864896a8c3fbdfccf290c761408d7e",
+    "TEST-com.project.assetory.notification.domain.NotificationPlanTest.xml": "b430f3c557350adab4347fbbc3ff77d5b628a72e72a97ae81fe3fdda6916cf82",
+    "TEST-com.project.assetory.notification.domain.NotificationReadinessTest.xml": "2415392cce06c178257dd9535090e4148fdf19443ea44b13cc626f9ebb3a398e",
+    "TEST-com.project.assetory.notification.domain.NotificationTemplatesTest.xml": "0c44f1af74ddb76e1c0732b7a9a581a5ec806fb79d92855d5ffa7f60eedba898",
+    "TEST-com.project.assetory.notification.NotificationApiIntegrationTest.xml": "f88ca4d0e11de456ae70898f92266b2009252bb5f7ed836cf3a9a7562c89c963",
+    "TEST-com.project.assetory.notification.NotificationCreateServiceIntegrationTest.xml": "bbabc958f7d062b41de345c98da7b39454caa2fb51f50af72914c110a16777b8",
+    "TEST-com.project.assetory.ops.DiscordWebhookClientTest.xml": "4188dd9f461babb92afe322155c47d4b2c0db5b1ae9d13194b2896eb29b6ee80",
+    "TEST-com.project.assetory.ops.OpsAlertServiceTest.xml": "cc7f3dee6e5185b97c95f24ff57e3493c883a613876e9189ff491b0469ed0e6b",
+    "TEST-com.project.assetory.snapshot.domain.AssetChangeCalculatorTest$DayComparison.xml": "535eb9c18474718f5f835d9c7e8bba1255e5b2510aa0a3f7faf1267edcf238cf",
+    "TEST-com.project.assetory.snapshot.domain.AssetChangeCalculatorTest$MarketSumOf.xml": "33581aa18f57b399d9aa6e315745c838de2870fa4f0f3d349c6cb38285dad27e",
+    "TEST-com.project.assetory.snapshot.domain.AssetChangeCalculatorTest$PeriodComparisons.xml": "b0d9e1efb16154e6d895c1e2b1edabbf12c6871ed7e366b67790581d26d18fe5",
+    "TEST-com.project.assetory.snapshot.domain.AssetChangeCalculatorTest$SinceFirstRecord.xml": "ea5b973c0ab818c745e6915e6400eb3ccbe3b852a0602e44b3637ee97731099e",
+    "TEST-com.project.assetory.snapshot.domain.AssetChangeCalculatorTest$TargetDates.xml": "ed6990d27c5657773c4aa666ed91e3371feafccdf2b5f41c0a0658aee564842b",
+    "TEST-com.project.assetory.snapshot.domain.PortfolioCalculatorTest$Profits.xml": "0eda47a9a26046da0ef9c44e89ab6765ea3c68ccbaab65b2afdd86e2b071d154",
+    "TEST-com.project.assetory.snapshot.domain.PortfolioCalculatorTest$Ratios.xml": "09128861a4ae9201cf52b5cb2f96b3cceb55517d3b65e8c82230538f1ef04bb6",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$Amounts.xml": "c3c203d7a9398769f52329ec1defd42ca0c5c1aeb794a4794326949a011db5d2",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$ClassAmounts.xml": "b68d0982ae685c1359210cfd4bc5a528f3fbee37390dd43c9f6c16e83e8ab49e",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$DayChanges.xml": "9eced5051606f347ed7a245475ed2e02f0db31b175e13055125ea723042220f9",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$DetailQuantityPrice.xml": "45456e50f02a81ea7ff0588417a3b5d86ac08a167d0fa535a56b9188d85baa1b",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$MarketChanges.xml": "498c99c853a183e1c43adcc98d37f5d2eeb40c3de57b5df9ab14ba5605e16fa3",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$NoZeroFill.xml": "d13a1fbd6e7aed7eb41904cc50eaedfcc2d0d2780004242177a98aa3bb5f4abf",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotJudgeTest$Rules.xml": "3885edfda9f67ca52de151c3e680a6f8e493eb5d12fbec0917746b1ce4daad2a",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotRecordCalculatorTest$References.xml": "ca582e45c6c8b0a3a18c37f64a1ac8d715284a584f79c2241dc0a1728b68e1a6",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotRecordCalculatorTest$RisingFalling.xml": "e16b45bbb0df2901210cd2e3a73a3b60c7b14f2f3a141eceb5a84241b5ad3ab8",
+    "TEST-com.project.assetory.snapshot.domain.SnapshotRevaluatorTest.xml": "3668590e265a484a81ba6568c4c9be87b2f6d4264ca0d4e8f26d3ba3cf6869b3",
+    "TEST-com.project.assetory.snapshot.domain.TrendPeriodTest.xml": "0c5d698c3fb0d8d9c78fa8dc9d679f68b866020c3780496dff6b4e94a0da5f43",
+    "TEST-com.project.assetory.snapshot.service.AssetChangeQueryServiceIntegrationTest.xml": "5c7d52ead8b0d3f3dfe372708cabd3b93953b88eff7217509d2b8dbbb38f46cc",
+    "TEST-com.project.assetory.snapshot.service.AssetTrendQueryServiceIntegrationTest.xml": "3cc052eea042ae59020f44f4eb5e525e0dca4498dc9597cbcc99b2f15a54434c",
+    "TEST-com.project.assetory.snapshot.service.DailyAssetBatchIntegrationTest.xml": "4555cc47808a719c58c0e756dbce66d7a5663c73ae9ad8a4252b6206b66c7577",
+    "TEST-com.project.assetory.snapshot.service.PortfolioQueryServiceIntegrationTest.xml": "e5c8905933823ef45d52328659a549f4b08aaa643b268cf3b6753299d8da7221",
+    "TEST-com.project.assetory.snapshot.service.SnapshotDetailQueryIntegrationTest.xml": "4f9131866e8c6f2df35e3a9edb79ff1dc9eec32b99d41743c00f1103efd4cbfd",
+    "TEST-com.project.assetory.snapshot.service.SnapshotMonthQueryIntegrationTest.xml": "2d684dcc74deafa871dea7bda78fa47bceb7ce95a303f512476ee11777c5e99b",
+    "TEST-com.project.assetory.snapshot.service.SnapshotRevaluationSchedulerConditionTest.xml": "8aa2073942143f529f2b771f5d7355d7c25a2ff2886f240610c0a37dfd4313c8",
+    "TEST-com.project.assetory.snapshot.service.SnapshotRevaluationServiceIntegrationTest.xml": "0fc5595b3007c0225548788ad2270d49f098e1c455b94e67b1f287515fd74e67",
+    "TEST-com.project.assetory.snapshot.service.SnapshotSaveServiceIntegrationTest.xml": "0b12376a200bd1046565aa0bec3e4e43da328be910855aa3f6674b3637e9172b",
+    "TEST-com.project.assetory.snapshot.SnapshotApiIntegrationTest.xml": "9007fc706baea451fb6879a19c5a635754e1bc1a78f3b0f7cd14b41ea70d7fb0",
+    "TEST-com.project.assetory.user.UserSettingsServiceIntegrationTest.xml": "5b6d0f8f017aa5fe0005c6ab127b6bc965ff1c075a48bbd210d7d756a25ad966"
+  },
+  "packaging_check": {
+    "boot_jar": "backend/build/libs/assetory-0.0.1-SNAPSHOT.jar",
+    "fake_and_e2e_class_count": 0
+  }
+}
